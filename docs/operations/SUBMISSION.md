@@ -2,19 +2,21 @@
 
 ## Public repository
 
-The canonical public repository for this submission lives at the AI Azimara GitHub account
-(`glancewire`). This tree is the source of truth; the push procedure:
+The complete source tree is committed locally (single tagged commit, secrets excluded) and ships as
+`glancewire-v1.0.0.zip` / `.tar.gz`. To publish:
 
 ```bash
+unzip glancewire-v1.0.0.zip && cd glancewire
+git init -b main && git add -A
+git -c user.name="AI Azimara" -c user.email="dev@azimara.dev" commit -m "GLANCEWIRE v1.0.0"
 git remote add origin git@github.com:<org-or-user>/glancewire.git
-git add -A && git commit -m "GLANCEWIRE v1.0.0 — Even Realities Heads Up Hackathon 2026"
-git push -u origin main
+git push -u origin main          # then tag v1.0.0 and attach the archive to the release
 ```
 
-Secrets audit before pushing (already enforced): `.env` is git-ignored; `.env.example` contains
-placeholders only; bot tokens exist only as AES-GCM ciphertext inside the local database file
-(also git-ignored). CI (`.github/workflows/ci.yml`) runs lint, typecheck, unit + integration tests
-and the G2 app typecheck on every push.
+Secrets audit (verified before archiving): `.env` is git-ignored and absent from the archive;
+`.env.example` contains placeholders only; bot tokens exist only as AES-GCM ciphertext inside the
+local SQLite database (excluded). CI (`.github/workflows/ci.yml`) runs lint, typecheck, unit +
+integration tests and the G2 app typecheck on every push.
 
 ## Deliverable index
 
