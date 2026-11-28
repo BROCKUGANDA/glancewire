@@ -1,55 +1,51 @@
 # GLANCEWIRE — Test Report
 
-**Command**: `bun run test` (vitest run) · **Environment**: Linux sandbox, Node via Bun, Prisma/SQLite
-**Date of run**: 2026-11-28 · **Result: 5 files, 86 tests, 86 passed, 0 failed, 0 skipped (957 ms)**
+**Command**: `node node_modules/vitest/vitest.mjs run` (same suite as `bun run test`)
+**Environment**: Windows 11, Node 22 via Bun, Prisma 6.19 / SQLite
+**Date of run**: 2026-11-28 · **Result: 5 files, 89 tests, 89 passed, 0 failed, 0 skipped (3.64 s)**
 
 ```
- ✓ tests/integration.test.ts (14 tests) 209ms
- ✓ tests/signal-engine.test.ts (16 tests) 12ms
- ✓ tests/security.test.ts (12 tests) 7ms
- ✓ tests/voice-intents.test.ts (28 tests) 7ms
- ✓ tests/g2-state-machine.test.ts (16 tests) 7ms
+ ✓ tests/integration.test.ts
+ ✓ tests/signal-engine.test.ts
+ ✓ tests/security.test.ts
+ ✓ tests/voice-intents.test.ts
+ ✓ tests/g2-state-machine.test.ts
 
  Test Files  5 passed (5)
-      Tests  86 passed (86)
-   Start at  00:52:31
-   Duration  957ms
+      Tests  89 passed (89)
 ```
 
 ## Coverage by epic
 
 | Suite | What it proves |
 | --- | --- |
-| `tests/signal-engine.test.ts` (16) | EPIC 01/02 — classification (urgency/importance/actionability, deadline + explicit-request detection, noise handling, honest "no invented urgency"), weighted scoring (0–100 normalization, duplicate penalty, custom weights, explainable reasons), deterministic commitment radar (promises, assignments, approvals). |
-| `tests/g2-state-machine.test.ts` (16) | EPIC G2 (§5/§9) — boot, arrival pulse, no mid-read transitions, swipe navigation with cursor clamping, summary flow, reply → confirmation → success/failure rendering, 15s confirmation expiry, voice start/refusal/cancel/failure, offline interruption + reconnect, frame rendering contract. |
-| `tests/voice-intents.test.ts` (28) | EPIC 06 — all 13 spec commands parse correctly, tone-slot extraction, empty/noise input, unknown utterances answered honestly, command surface matches the spec exactly. |
-| `tests/security.test.ts` (12) | §14 — prompt-injection neutralization (delimiter forging, instruction overrides, truncation), Telegram normalization (valid updates, typed malformed rejection, service-message skipping, simulator channel), deadline phrase parsing, constant-time webhook secret verification. |
-| `tests/integration.test.ts` (14) | Real-DB flows — pipeline ingestion with evidence + audit, duplicate suppression, redacted event payloads, commitment persistence; Action Guard permission enforcement, idempotency conflicts, execute-only-after-confirmation, replay refusal, expiry, cancellation; tenant isolation; voice execution against live data. |
+| `tests/signal-engine.test.ts` | EPIC 01/02 — classification, weighted scoring, explainable reasons, deterministic commitment radar. |
+| `tests/g2-state-machine.test.ts` | G2 interaction contract — boot, arrival, navigation, summary, draft → approval → confirmation, expiry, voice states, offline/reconnect, frame limits. |
+| `tests/voice-intents.test.ts` | EPIC 06 — all 13 commands, tone slots, honest unknown handling. |
+| `tests/security.test.ts` | Prompt-injection neutralization, Telegram normalization, deadline parsing, constant-time webhook secret verification. |
+| `tests/integration.test.ts` | Real-DB pipeline, dedupe, evidence/audit; Telegram chat discovery before opt-in; Action Guard permission/idempotency/expiry/cancellation, concurrent-execution single side effect, consent revocation; tenant isolation; voice execution. |
 
-## End-to-end workflow verification (spec §16 A–L)
+## End-to-end verification against the production build
 
-Beyond unit/integration suites, the golden path was executed live against the running dev server:
+The standalone production server was exercised live:
 
 | Step | Result |
 | --- | --- |
-| A. Connect Telegram bot | Real `getMe` verification path exercised by pairing code-path tests; live pairing requires a token (documented in TELEGRAM.md). Simulator exercises the same ingestion entry point. |
-| B. Receive message | ✅ Simulator update → `ingestTelegramUpdate` → 200 |
-| C. Normalize event | ✅ chat selection gate → normalization → pipeline |
-| D. Generate signal | ✅ `signalCreated: true`, P80 CRITICAL for the urgent-client scenario |
-| E. Display signal on G2 | ✅ `/api/v1/g2/feed` → simulator state machine (`signalCount` arrival pulse) |
-| F. Request summary | ✅ POST `/conversations/:id/summarize` → AI summary (schema-validated) |
-| G. Generate reply | ✅ POST `/replies/draft` → AI body, anti-fabrication observed ("I can't confirm… check with the product team") |
-| H. Show draft | ✅ Reply Studio + G2 `replyPreview` frame |
-| I. Obtain confirmation | ✅ approve → `AWAITING_CONFIRMATION` (15s TTL) → confirm screen |
-| J. Send Telegram reply | ✅ confirm → `EXECUTED` (simulator path; real path requires live bot — same executor code) |
-| K. Verify delivery | ✅ execution record + mirrored outbound message + audit event; simulator delivery is labeled `simulated: true` (no fabricated receipts) |
-| L. Persist audit event | ✅ `message.ingested`, `reply.approved`, `action.executed` in audit trail |
+| `GET /api` | `200`, DB round-trip ok |
+| CORS preflight for `/api/v1/g2/feed` | `204` with allow headers |
+| Demo session | operator token issued |
+| Simulator urgent-client | ingested, P83 CRITICAL signal created |
+| Overview + feed | counts and compact feed rendered with real data |
+| Draft → approve → confirm | `EXECUTED` (simulator); outbound message mirrored; replay `CONFLICT` |
+| Device pairing + device token | feed allowed; settings/profiles/export/pairing-code all `403` |
+| Profile threshold 100 | signal suppressed; operator feed sees it, device feed excludes it |
+| Voice consent revoke | transcribe and ASR command `403`; typed command still works |
+| Retention + full wipe | FK-safe, all communication tables cleared, audit retained |
+| Companion UI | Overview, Privacy, Device Management/G2 simulator visually inspected |
 
-Negative flows also verified live: double-confirm returns `CONFLICT` (replay protection); duplicate
-delivery returns `DEDUPLICATED`; unselected chats are skipped with an explicit reason.
+## Not covered (honest)
 
-## Not covered by automated tests (honest)
-
-- Live Telegram round-trip (real bot token + reachable host) — code path implemented, documented steps in `docs/operations/TELEGRAM.md`.
-- Hardware G2 (MVP SDK handshake, gesture timing, mic PCM format) — interaction logic covered via the shared state machine; device verification pending.
-- Load/failure-injection beyond unit-level retries — bounded queues and backoff are implemented but not soak-tested in the sandbox.
+- Live Telegram round-trip (requires a real bot token + reachable host).
+- Physical G2 hardware (gesture timing, display composition, microphone on firmware).
+- AI provider behavior under real credentials; this run verified deterministic fallbacks.
+- Load/soak testing and multi-instance Redis behavior (adapter not shipped).

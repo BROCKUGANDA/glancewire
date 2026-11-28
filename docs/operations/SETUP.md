@@ -2,17 +2,18 @@
 
 ## Prerequisites
 
-- Bun 1.1+ (or Node 20+ with npm/pnpm equivalents) — the sandbox ships Bun
-- SQLite (bundled via Prisma) for local/demo; PostgreSQL for production
-- A Telegram bot token (optional at first — the labeled simulator works without one)
+- Bun 1.1+ and Node 20+ (the G2 app uses npm/Vite; the backend uses Bun scripts)
+- SQLite is embedded through Prisma — no database service
+- A Telegram bot token (optional; the labeled simulator works without one)
+- For the glasses: the Even Hub CLI/simulator (`npm i -g @evenrealities/evenhub-cli @evenrealities/evenhub-simulator`)
 
 ## Local demo (5 minutes)
 
 ```bash
 git clone <repo-url> glancewire && cd glancewire
 bun install
-cp .env.example .env          # defaults work for local demo
-bun run db:push               # create SQLite schema
+cp .env.example .env          # SQLite + demo bootstrap defaults
+bun run db:push               # creates prisma/db/custom.db
 bun run dev                   # http://localhost:3000
 ```
 
@@ -20,15 +21,19 @@ Open the app: the operator session bootstraps automatically (tenant, six focus p
 baseline, simulator integration). Go to **Telegram Connections → Signal Simulator** and inject a
 labeled scenario; the signal appears in the inbox and on the G2 simulator under **Device Management**.
 
+`POST /api/v1/auth/session` is an unauthenticated demo bootstrap. It is enabled outside production
+and disabled in production unless `GLANCEWIRE_DEMO_MODE=true` is set explicitly.
+
 ## Connecting a real Telegram bot
 
 1. Create a bot with @BotFather, copy the token.
 2. Companion → **Telegram Connections** → paste token → **Pair bot** (verified via Telegram `getMe`,
    encrypted AES-256-GCM at rest).
-3. Send any message to the bot (or add it to a group) → the chat appears under **Chat Selection** →
-   select it (only selected chats are ingested).
+3. Send any message to the bot (or add it to a group). The chat appears under **Chat Selection** as
+   metadata only; select it. Message content is ingested only after that opt-in.
 4. Choose delivery:
    - **Long-poll** (simplest): "Use long-poll" — the server pulls `getUpdates`; no public host needed.
+     The offset advances only after an update is durably handled.
    - **Webhook** (production): needs a public HTTPS host:
      ```bash
      scripts/telegram-setup.sh https://your-host.example
@@ -40,26 +45,38 @@ labeled scenario; the signal appears in the inbox and on the G2 simulator under 
 ## Running the G2 app
 
 ```bash
-cd apps/g2-app && bun install && bun run typecheck
-bash ../../scripts/package-ehpk.sh        # → dist/glancewire-g2-1.0.0.ehpk
+cd apps/g2-app
+npm install
+npm run typecheck
+npm run dev                    # Vite dev server
+npx evenhub-simulator http://localhost:5173
 ```
 
-Validate the archive with the official Even Hub toolchain (not available in this environment).
-Pairing: companion → **Device Management** → "Issue pairing code" → enter the code device-side →
-`POST /api/v1/auth/pair` → 30-day DEVICE session. Even Hub host configuration:
-`window.GLANCEWIRE_HOST = { apiBase, token }`.
+Package the official build:
+
+```bash
+bash ../../scripts/package-ehpk.sh   # → dist/glancewire-g2-1.0.0.ehpk
+```
+
+Pairing: companion → **Device Management** → "Issue pairing code" → open `setup.html` on the phone
+(or launch with `?apiBase=https://host&pairCode=123456`) → `POST /api/v1/auth/pair` returns a
+30-day device token stored in `localStorage`. The manifest whitelists the backend origin; set
+`GLANCEWIRE_ALLOWED_ORIGINS` to that origin in production.
 
 ## Production deployment
 
 ```bash
-docker compose -f infrastructure/docker/docker-compose.yml up -d   # app + postgres
-bunx prisma db push                                                # against DATABASE_URL
+export GLANCEWIRE_APP_SECRET=$(openssl rand -base64 48)
+docker compose -f infrastructure/docker/docker-compose.yml up -d --build
 ```
 
-- Set `GLANCEWIRE_APP_SECRET` (32+ chars) — required in production.
-- Apply `infrastructure/database/postgres/schema.sql` (or `prisma db push` with the PG datasource).
-- Run one worker instance with long-poll enabled OR register the webhook; keep app instances stateless.
-- Redis adapters: see `infrastructure/redis/README.md` (bus + rate limiter interfaces are unchanged).
+- The app container creates the SQLite schema on first boot and stores the DB on the
+  `glancewire-data` volume.
+- Put a TLS-terminating proxy in front and set `GLANCEWIRE_ALLOWED_ORIGINS` to the companion and
+  G2 WebView origins.
+- Run one app instance. The long-poll registry, event bus and rate limiter are in-process; the
+  Redis adapter is a documented target, not a shipped feature.
+- Health: `GET /api` performs a database round-trip.
 
 ## Scripts
 
@@ -67,8 +84,9 @@ bunx prisma db push                                                # against DAT
 | --- | --- |
 | `bun run dev` | Dev server (port 3000) |
 | `bun run lint` | ESLint |
-| `bunx tsc --noEmit` | Strict typecheck |
-| `bun run test` | vitest suites (86 tests) |
+| `bun run typecheck` | Strict TypeScript |
+| `bun run test` | Vitest suites (89 tests) |
+| `bun run build` | Production standalone build |
 | `bun run db:push` / `db:generate` | Prisma schema apply / client generate |
-| `bash scripts/package-ehpk.sh` | Package the G2 app archive |
-| `bash scripts/telegram-setup.sh <base-url>` | Register the Telegram webhook with a fresh secret |
+| `bash scripts/package-ehpk.sh` | Build + pack the G2 app |
+| `bash scripts/telegram-setup.sh <base-url>` | Register a Telegram webhook |

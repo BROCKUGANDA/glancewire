@@ -35,7 +35,7 @@ export function SignalInbox({ go }: { go: (s: SectionKey) => void }) {
   const qc = useQueryClient()
   const { setActive, activeSignalId } = useWearer()
 
-  const path = filter === 'reply' ? '/api/v1/signals?status=NEW' : filter === 'saved' ? '/api/v1/signals?status=SAVED' : '/api/v1/signals'
+  const path = filter === 'reply' ? '/api/v1/signals?actionability=REPLY_REQUESTED' : filter === 'saved' ? '/api/v1/signals?status=SAVED' : '/api/v1/signals'
   const { data, isLoading, error, refetch, isRefetching } = useQuery<{ signals: SignalItem[]; count: number }>({
     queryKey: ['signals', filter],
     queryFn: () => api.get(path),
@@ -110,7 +110,7 @@ export function SignalInbox({ go }: { go: (s: SectionKey) => void }) {
                       <Badge variant="outline" className="border-border text-muted-foreground">{s.actionability.replace(/_/g, ' ')}</Badge>
                       <Badge variant="outline" className="border-border text-muted-foreground">{s.sourceChannel}</Badge>
                       {s.sourceChannel === 'SIMULATOR' && <Badge variant="outline" className="border-warn/40 text-warn">SIMULATED</Badge>}
-                      {!s.deliveredToG2 && <Badge variant="outline" className="border-border text-muted-foreground">below profile threshold</Badge>}
+                      {!s.deliveredToG2 && <Badge variant="outline" className="border-border text-muted-foreground">not delivered to G2</Badge>}
                       <span className="gw-mono">{s.generatedBy === 'ai' ? 'AI-refined' : 'rules'}</span>
                     </div>
                     <h2 className="text-sm font-medium truncate">{s.senderName} — {s.title}</h2>

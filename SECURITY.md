@@ -8,10 +8,16 @@ restricted GitHub security advisory. Do not open public issues for exploitable f
 ## Security model (summary)
 
 **Identity & sessions**
-- Bearer tokens are HMAC-signed envelopes (`gw1.<sessionId>.<hmac>`); only SHA-256 hashes are persisted.
+- Bearer tokens are HMAC-signed envelopes (`gw1.<sessionId>.<tenantId>.<hmac>`); the signature is
+  verified before the database lookup, and only SHA-256 hashes are persisted.
 - Operator sessions: 12h. Device sessions (G2 pairing): 30 days, issued only through the
-  6-digit pairing flow (codes expire in 5 minutes, single use).
+  6-digit pairing flow (codes expire in 5 minutes, are unique while active, and are claimed
+  atomically so two devices cannot pair with one code).
+- Device sessions are least-privilege: feed/thread/drafts/voice/actions only. Settings, profiles,
+  integrations, audit, export and deletion require an operator session.
 - Every store/session resolution is tenant-scoped; cross-tenant lookups return not-found.
+- In production, a missing `GLANCEWIRE_APP_SECRET` fails closed; the sandbox fallback is
+  development-only. The demo session bootstrap is separately gated by `GLANCEWIRE_DEMO_MODE`.
 
 **Action Guard (EPIC 10)**
 - Authorization precedes every external side effect: the permission scope must be granted by a
@@ -21,6 +27,10 @@ restricted GitHub security advisory. Do not open public issues for exploitable f
   Expired confirmations fail closed.
 - Idempotency keys prevent duplicate side effects; replaying an executed action is refused;
   conflicting payloads under one key are rejected.
+- Confirmation and execution use conditional updates, so confirm/cancel/execute races produce
+  exactly one side effect. Permissions are re-checked immediately before execution.
+- Outbound messaging requires active `outbound_messaging` consent; voice/ASR requires
+  `voice_processing`; AI calls fall back to deterministic logic when `ai_processing` is revoked.
 - Every transition (requested → confirmed → executed/failed/cancelled/expired) is audited.
 
 **Untrusted content isolation (EPIC 11 / §14)**
@@ -40,9 +50,12 @@ restricted GitHub security advisory. Do not open public issues for exploitable f
 
 **Network hardening**
 - Outbound calls are SSRF-guarded: HTTPS only, host allow-list (api.telegram.org in production).
-- Rate limits on auth, summarize, drafting, voice, simulator endpoints; payload caps on all writes.
-- SQLite in the sandbox demo; the PostgreSQL production schema (infrastructure/database/postgres)
-  adds JSONB mapping with identical constraints and indexes.
+- Rate limits on auth, summarize, drafting, voice, simulator endpoints; payload caps are measured
+  from the actual body, not only `Content-Length`.
+- CORS preflights for the Even Hub WebView are answered by `src/proxy.ts`; an origin allowlist can
+  be enforced with `GLANCEWIRE_ALLOWED_ORIGINS`. CORS never substitutes for bearer auth.
+- SQLite is the runtime database (persistent volume in the container). Prisma query logging is
+  disabled so message bodies cannot leak into SQL logs.
 
 ## Known limitations
 
@@ -50,5 +63,6 @@ restricted GitHub security advisory. Do not open public issues for exploitable f
   Multi-instance deployment requires the Redis adapters noted in `infrastructure/redis/`.
 - The Telegram integration is fully implemented but live delivery requires a real bot token and a
   host reachable by Telegram — verification steps are documented in docs/operations/TELEGRAM.md.
-- The Even Realities MVP SDK handshake, gesture timing and microphone PCM format on hardware are
-  pending device verification (see apps/g2-app/README.md).
+- The official Even Hub SDK package and `.ehpk` packer are integrated; gesture timing and
+  microphone behavior on physical G2 hardware remain pending device verification
+  (see apps/g2-app/README.md).

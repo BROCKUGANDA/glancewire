@@ -36,12 +36,13 @@ export const ensureSimulatorIntegration = async (tenantId: string, userId: strin
         ],
       },
     },
-    update: { status: 'CONNECTED' },
+    // Do not resurrect an integration the wearer explicitly disconnected.
+    update: {},
   })
   const conn = await db.telegramConnection.upsert({
     where: { integrationId: integration.id },
     create: { tenantId, integrationId: integration.id, mode: 'OFF', healthStatus: 'HEALTHY', botFirstName: 'Simulator' },
-    update: { healthStatus: 'HEALTHY' },
+    update: {},
   })
   // Two simulated chats: a work group and a community group.
   const chats: Array<{ id: string; title: string; type: 'GROUP' }> = [
@@ -52,7 +53,7 @@ export const ensureSimulatorIntegration = async (tenantId: string, userId: strin
     await db.telegramChat.upsert({
       where: { connectionId_telegramChatId: { connectionId: conn.id, telegramChatId: chat.id } },
       create: { tenantId, connectionId: conn.id, telegramChatId: chat.id, title: chat.title, type: chat.type, selected: true, lastSyncedAt: new Date() },
-      update: { selected: true },
+      update: { title: chat.title },
     })
   }
   return { integrationId: integration.id }

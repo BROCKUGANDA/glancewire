@@ -107,7 +107,7 @@ const sortSignals = (signals: G2SignalItem[]): G2SignalItem[] =>
   [...signals].sort((a, b) => b.priority - a.priority)
 
 const urgencyBadge = (u: Urgency): string =>
-  u === 'CRITICAL' ? '!!!' : u === 'HIGH' ? '!!' : u === 'NORMAL' ? '!' : '·'
+  u === 'CRITICAL' ? '!!!' : u === 'HIGH' ? '!!' : u === 'NORMAL' ? '!' : '-'
 
 // ───────────────────────── reducer ─────────────────────────
 
@@ -159,7 +159,7 @@ export const reduceG2 = (c: G2Context, e: G2Event): G2Context => {
     case 'summary_ready':
       return { ...c, summary: { conversationId: e.conversationId, lines: e.lines }, processing: null, state: c.state === 'voiceProcessing' ? 'threadSummary' : c.state === 'threadSummary' ? 'threadSummary' : c.state }
     case 'draft_ready':
-      return { ...c, draft: e.draft, processing: null, state: 'replyPreview', returnTo: null }
+      return { ...c, draft: e.draft, pendingAction: null, processing: null, state: 'replyPreview', returnTo: null }
     case 'action_requested':
       return { ...c, pendingAction: { actionId: e.actionId, destination: e.destination, snippet: e.snippet, expiresAt: e.expiresAt }, state: 'actionConfirm' }
     case 'action_executed':
@@ -215,7 +215,10 @@ const reduceGesture = (c: G2Context, g: G2GestureType): G2Context => {
     case 'replyPreview':
       if (g === 'single_press') {
         if (!c.draft) return hint('no draft')
-        return { ...c, state: 'actionConfirm', pendingAction: c.pendingAction ?? { actionId: 'pending', destination: c.draft.destination, snippet: c.draft.body.slice(0, 60), expiresAt: Date.now() + 15_000 } }
+        if (!c.pendingAction) {
+          return { ...c, toast: { text: 'Approve the draft from the companion first', kind: 'info' } }
+        }
+        return { ...c, state: 'actionConfirm' }
       }
       if (g === 'double_press') return hint('regenerate') // host requests another version
       if (g === 'long_press') return hint('LP-edit')
@@ -263,46 +266,46 @@ export const renderG2Frame = (c: G2Context, now: number = Date.now()): G2Frame =
       return { state: c.state, lines: [
         { text: 'GLANCEWIRE', size: 'xl', emphasis: true },
         { text: 'Your digital world. Only what matters.', size: 'md' },
-        { text: 'Starting…', size: 'sm' },
+        { text: 'Starting...', size: 'sm' },
       ], footer: footerFor(), pulse: 'processing' }
     case 'idle':
       return { state: c.state, lines: [
         { text: 'All quiet', size: 'xl', emphasis: true },
         { text: `Profile: ${c.focusProfile}`, size: 'md' },
-        { text: 'Hold for voice · swipe for help', size: 'sm' },
+        { text: 'Hold for voice | swipe for help', size: 'sm' },
       ], footer: footerFor(), pulse: 'none' }
     case 'signalCount':
       return { state: c.state, lines: [
         { text: `${c.signals.length} signal${c.signals.length === 1 ? '' : 's'}`, size: 'xl', emphasis: true },
         top ? { text: `${urgencyBadge(top.urgency)} ${top.sender}`, size: 'lg' } : { text: ' ', size: 'lg' },
         top ? { text: top.title.slice(0, 44), size: 'md' } : { text: ' ', size: 'md' },
-        { text: 'Press: open · Hold: voice', size: 'sm' },
+        { text: 'Press: open | Hold: voice', size: 'sm' },
       ], footer: footerFor(), pulse: c.signals.length > 0 ? 'arrival' : 'none' }
     case 'signalDetail':
       return { state: c.state, lines: [
-        { text: `${c.cursor + 1}/${c.signals.length} · P${sig?.priority ?? 0}`, size: 'sm' },
-        { text: sig?.sender ?? '—', size: 'lg', emphasis: true },
+        { text: `${c.cursor + 1}/${c.signals.length} | P${sig?.priority ?? 0}`, size: 'sm' },
+        { text: sig?.sender ?? '-', size: 'lg', emphasis: true },
         { text: (sig?.title ?? '').slice(0, 44), size: 'md' },
-        { text: 'Press: summary · Hold: draft reply', size: 'sm' },
+        { text: 'Press: summary | Hold: draft reply', size: 'sm' },
       ], footer: footerFor(), pulse: 'none' }
     case 'threadSummary':
       return { state: c.state, lines: [
         { text: 'Thread summary', size: 'md', emphasis: true },
-        ...(c.summary?.lines ?? [{ text: 'Summarizing…', size: 'md' }]).slice(0, 3).map((l) => ({ text: String(l?.text ?? '').slice(0, 46), size: 'md' as const })),
-        { text: 'Press: back · Hold: draft reply', size: 'sm' },
+        ...(c.summary?.lines ?? [{ text: 'Summarizing...', size: 'md' }]).slice(0, 3).map((l) => ({ text: String(l?.text ?? '').slice(0, 46), size: 'md' as const })),
+        { text: 'Press: back | Hold: draft reply', size: 'sm' },
       ], footer: footerFor(), pulse: 'processing' }
     case 'replyPreview':
       return { state: c.state, lines: [
-        { text: `Reply → ${c.draft?.destination ?? '—'}`, size: 'md', emphasis: true },
-        { text: (c.draft?.body ?? 'Drafting…').slice(0, 46), size: 'md' },
+        { text: `Reply -> ${c.draft?.destination ?? '-'}`, size: 'md', emphasis: true },
+        { text: (c.draft?.body ?? 'Drafting...').slice(0, 46), size: 'md' },
         { text: (c.draft?.body ?? '').slice(46, 92) || ' ', size: 'md' },
-        { text: 'Press: confirm · 2×press: regenerate', size: 'sm' },
+        { text: 'Press: confirm | 2x press: regenerate', size: 'sm' },
       ], footer: footerFor(), pulse: 'none' }
     case 'voiceListening':
       return { state: c.state, lines: [
         { text: 'Listening', size: 'xl', emphasis: true },
-        { text: c.voice?.mode === 'reply_edit' ? 'Speak your edit…' : 'Speak your command…', size: 'md' },
-        { text: 'Release or press to send · swipe cancels', size: 'sm' },
+        { text: c.voice?.mode === 'reply_edit' ? 'Speak your edit...' : 'Speak your command...', size: 'md' },
+        { text: 'Release or press to send | swipe cancels', size: 'sm' },
       ], footer: footerFor(), pulse: 'listening' }
     case 'voiceProcessing':
       return { state: c.state, lines: [
@@ -315,14 +318,14 @@ export const renderG2Frame = (c: G2Context, now: number = Date.now()): G2Frame =
       const secs = pa ? Math.max(0, Math.ceil((pa.expiresAt - now) / 1000)) : 0
       return { state: c.state, lines: [
         { text: 'Confirm send', size: 'xl', emphasis: true },
-        { text: `→ ${pa?.destination ?? '—'}`, size: 'md' },
+        { text: `-> ${pa?.destination ?? '-'}`, size: 'md' },
         { text: (pa?.snippet ?? '').slice(0, 46), size: 'md' },
-        { text: `Press: send · 2×press: cancel · ${secs}s`, size: 'sm' },
+        { text: `Press: send | 2x press: cancel | ${secs}s`, size: 'sm' },
       ], footer: footerFor(), pulse: 'none' }
     }
     case 'actionDone':
       return { state: c.state, lines: [
-        { text: 'Sent ✓', size: 'xl', emphasis: true },
+        { text: 'Sent OK', size: 'xl', emphasis: true },
         { text: c.toast?.text.slice(0, 46) ?? 'Delivered', size: 'md' },
         { text: ' ', size: 'sm' },
       ], footer: footerFor(), pulse: 'success' }
@@ -336,7 +339,7 @@ export const renderG2Frame = (c: G2Context, now: number = Date.now()): G2Frame =
       return { state: c.state, lines: [
         { text: 'Heads up', size: 'xl', emphasis: true },
         { text: c.error?.hint.slice(0, 46) ?? 'Something went wrong.', size: 'md' },
-        { text: `Code ${c.error?.code ?? '—'} · press to continue`, size: 'sm' },
+        { text: `Code ${c.error?.code ?? '-'} | press to continue`, size: 'sm' },
       ], footer: footerFor(), pulse: 'failure' }
     case 'offline':
       return { state: c.state, lines: [
@@ -348,13 +351,13 @@ export const renderG2Frame = (c: G2Context, now: number = Date.now()): G2Frame =
       return { state: c.state, lines: [
         { text: 'How to use', size: 'md', emphasis: true },
         { text: 'Press: select', size: 'md' },
-        { text: 'Swipe: navigate · Hold: act', size: 'md' },
+        { text: 'Swipe: navigate | Hold: act', size: 'md' },
         { text: 'Press to return', size: 'sm' },
       ], footer: footerFor(), pulse: 'none' }
     case 'shutdown':
       return { state: c.state, lines: [
         { text: 'GLANCEWIRE', size: 'lg', emphasis: true },
-        { text: 'Signing off — history is kept.', size: 'md' },
+        { text: 'Signing off - history is kept.', size: 'md' },
       ], footer: footerFor(), pulse: 'none' }
   }
 }

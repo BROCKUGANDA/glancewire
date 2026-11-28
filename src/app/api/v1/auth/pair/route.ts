@@ -20,7 +20,6 @@ export async function POST(req: NextRequest) {
       paired: true,
       token: result.token,
       expiresAt: result.expiresAt.toISOString(),
-      tenantId: result.tenantId,
       deviceId: result.deviceId,
     }, corr)
   })

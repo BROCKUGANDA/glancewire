@@ -14,8 +14,8 @@
 
 ## Suggested probes
 
-- Liveness: `GET /api/v1/integrations/telegram/webhook` (200).
-- Readiness: DB round-trip + `GET /api/v1/device/status` with a service session.
+- Liveness + readiness: `GET /api` (real DB round-trip; 503 when unavailable).
+- Telegram webhook service: `GET /api/v1/integrations/telegram/webhook` (200).
 - Alert on: consecutive long-poll failures (3+ → UNREACHABLE is already recorded),
   `INTERNAL` errors in audit, audit write failures (stderr `scope:audit`).
 

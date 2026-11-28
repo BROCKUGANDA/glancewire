@@ -1,11 +1,12 @@
 import { NextRequest } from 'next/server'
 import { db } from '@/lib/db'
-import { withApi, ok, GwError } from '@/lib/http'
+import { withApi, ok, parseJsonBody, GwError } from '@/lib/http'
+import { z } from 'zod'
 
 /** GET /api/v1/replies/:id — fetch a draft (tenant-scoped). */
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
-  return withApi(req, { auth: 'required' }, async ({ auth, corr }) => {
+  return withApi(req, { auth: 'required', allow: ['OPERATOR', 'DEVICE'] }, async ({ auth, corr }) => {
     if (!auth) throw new GwError('UNAUTHORIZED', 'unreachable')
     const draft = await db.replyDraft.findFirst({ where: { id, tenantId: auth.tenantId } })
     if (!draft) throw new GwError('NOT_FOUND', 'Draft not found')
@@ -20,13 +21,9 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
 /** PATCH /api/v1/replies/:id — wearer edits the draft body by hand or voice transcription. */
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
-  return withApi(req, { auth: 'required', maxBytes: 8_192 }, async ({ auth, corr }) => {
+  return withApi(req, { auth: 'required', allow: ['OPERATOR', 'DEVICE'], maxBytes: 8_192 }, async ({ auth, corr }) => {
     if (!auth) throw new GwError('UNAUTHORIZED', 'unreachable')
-    const raw = await req.json().catch(() => null) as { body?: string } | null
-    const body = raw?.body
-    if (typeof body !== 'string' || body.trim().length === 0 || body.length > 4000) {
-      throw new GwError('VALIDATION_ERROR', 'body must be 1–4000 characters')
-    }
+    const { body } = await parseJsonBody(req, z.object({ body: z.string().min(1).max(4000) }))
     const draft = await db.replyDraft.findFirst({ where: { id, tenantId: auth.tenantId } })
     if (!draft) throw new GwError('NOT_FOUND', 'Draft not found')
     if (draft.status === 'SENT') throw new GwError('CONFLICT', 'Draft already sent')

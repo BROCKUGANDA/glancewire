@@ -2,13 +2,17 @@
 
 Base URL: `/api/v1` · All requests/responses JSON · Envelope: `{ ok: true, data, correlationId }` or `{ ok: false, error: { code, message, retryable, details?, correlationId }, correlationId }`.
 
-Auth: `Authorization: Bearer <token>` (operator or device session) unless noted. Rate limits apply per endpoint (429 + `Retry-After`). Error codes: `VALIDATION_ERROR, UNAUTHORIZED, FORBIDDEN, NOT_FOUND, CONFLICT, DUPLICATE, RATE_LIMITED, PAYLOAD_TOO_LARGE, CONFIRMATION_EXPIRED, ACTION_DENIED, IDEMPOTENCY_CONFLICT, TELEGRAM_API_ERROR, TELEGRAM_INVALID_TOKEN, TELEGRAM_UNREACHABLE, WEBHOOK_SECRET_MISMATCH, AI_TIMEOUT, AI_INVALID_OUTPUT, AI_UNAVAILABLE, ASR_FAILED, VOICE_INTENT_UNKNOWN, UPSTREAM_TIMEOUT, INTERNAL`.
+Auth: `Authorization: Bearer <token>` (operator or device session) unless noted. Operator-only
+routes include settings, profiles, integrations, audit, privacy and pairing-code issuance; device
+sessions are limited to feed, signals, threads, drafts, actions and voice. Rate limits apply per
+endpoint (429 + `Retry-After`). CORS preflights for the Even Hub WebView are answered on `/api/*`;
+CORS is separate from bearer authorization. Error codes: `VALIDATION_ERROR, UNAUTHORIZED, FORBIDDEN, NOT_FOUND, CONFLICT, DUPLICATE, RATE_LIMITED, PAYLOAD_TOO_LARGE, CONFIRMATION_EXPIRED, ACTION_DENIED, IDEMPOTENCY_CONFLICT, TELEGRAM_API_ERROR, TELEGRAM_INVALID_TOKEN, TELEGRAM_UNREACHABLE, WEBHOOK_SECRET_MISMATCH, AI_TIMEOUT, AI_INVALID_OUTPUT, AI_UNAVAILABLE, ASR_FAILED, VOICE_INTENT_UNKNOWN, UPSTREAM_TIMEOUT, INTERNAL`.
 
 ## Auth & devices
 
 | Method | Path | Auth | Notes |
 | --- | --- | --- | --- |
-| POST | `/auth/session` | none (rate-limited) | Demo operator bootstrap: provisions tenant, profiles, consents, simulator. Returns `{ token, expiresAt }`. |
+| POST | `/auth/session` | none (rate-limited, `GLANCEWIRE_DEMO_MODE`) | Demo operator bootstrap: provisions tenant, profiles, consents, simulator. Returns `{ token, expiresAt }`. Disabled in production unless explicitly enabled. |
 | POST | `/auth/pair` | none (rate-limited) | G2 pairing: `{ pairingCode(6 digits), deviceName }` → `{ paired, token?, expiresAt? }` (30-day DEVICE session). |
 | POST | `/devices/pairing-code` | bearer | Issues 6-digit code, 5-minute TTL. |
 
@@ -16,7 +20,7 @@ Auth: `Authorization: Bearer <token>` (operator or device session) unless noted.
 
 | Method | Path | Notes |
 | --- | --- | --- |
-| GET | `/signals?status=&limit=` | Feed sorted by priority desc; expired NEW signals are expired lazily. |
+| GET | `/signals?status=&actionability=&limit=` | Feed sorted by priority desc; `actionability=REPLY_REQUESTED` drives the "Needs reply" filter; expired NEW signals are expired lazily. |
 | GET | `/signals/:id` | Detail + evidence quotes + conversation ref; NEW → SEEN on read. |
 | POST | `/signals/:id/dismiss` | Status → DISMISSED (audited). |
 | POST | `/signals/:id/save` | Status → SAVED (audited). |
@@ -78,12 +82,13 @@ Auth: `Authorization: Bearer <token>` (operator or device session) unless noted.
 | GET / PATCH | `/profiles` | EPIC 08 profiles; `activate: true` switches exclusively (audited). |
 | GET / PATCH | `/intelligence/settings` | Scoring weights, AI budget/day, retention days, redaction toggle. Audio storage hard-OFF. |
 | GET | `/audit?limit=` | Redacted audit trail with correlation ids. |
-| POST | `/consent` | `{ subject, granted }` — revoking voice consent disables voice on active profiles. |
+| GET | `/consent` | Latest state per subject: `{ states: { subject: { granted, at } } }`. |
+| POST | `/consent` | `{ subject, granted }` — revoking voice consent disables ASR and voice on active profiles; outbound revocation blocks new sends; AI revocation forces deterministic fallbacks. |
 | POST | `/privacy/export` | Full JSON export (own tenant). |
 | POST | `/privacy/delete` | `{ mode: retention|all }` — purge or full wipe (audited). |
 | POST | `/simulator/inject` | `{ scenario }` — labeled scenario through the real pipeline. |
 | GET | `/device/status` | Device registry + delivery counts. |
-| GET | `/g2/feed` | Compact signal list for the G2 state machine (device + simulator). |
+| GET | `/g2/feed` | Compact signal list for the G2 state machine. Device sessions receive only `deliveredToG2` signals; the operator simulator also sees suppressed signals for debugging. |
 
 ## Pagination & errors
 

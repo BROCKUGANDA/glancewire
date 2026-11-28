@@ -1,43 +1,62 @@
-# GLANCEWIRE — G2 Client (apps/g2-app)
+# GLANCEWIRE — G2 Even Hub App
 
-Even Realities G2 / Even Hub display-container app implementing the wearable
-experience: startup, signal count, signal detail, thread summary, reply preview,
-voice listening/processing, action confirmation, success/failure, error recovery,
-offline, help and controlled shutdown.
+The wearable surface for GlanceWire: one prioritized signal at a time, thread summaries,
+voice commands, AI-drafted replies, and tap-to-confirm sending. Built on the official
+`@evenrealities/even_hub_sdk` 0.0.16.
 
-## Canonical interaction contract
+## Structure
 
-The screen logic lives in `src/packages/domain/g2-state-machine.ts` at the repo root
-and is **shared verbatim** with the companion's web simulator — there is exactly one
-state machine. This folder only contains the device bridge and host glue.
+```
+apps/g2-app/
+├── app.json               # Even Hub manifest (network + g2-microphone permissions)
+├── index.html             # app entry
+├── setup.html             # phone-side pairing page
+├── src/main.ts            # waits for the bridge, resolves host config, starts the app
+├── src/config.ts          # URL token / pairing code / localStorage resolution
+└── src/bridge/g2-bridge.ts# SDK boundary: display, gestures, voice, API calls
+```
 
-| Gesture | Mapping |
+The screen logic lives in `src/packages/domain/g2-state-machine.ts` at the repository root and is
+shared with the companion simulator — one reducer, two surfaces.
+
+## Gestures
+
+| Gesture | Behaviour |
 | --- | --- |
-| Single press | select / confirm |
-| Double press | secondary (save signal, regenerate draft) |
-| Swipe up/down | navigate / back |
-| Long press | contextual action (voice, draft) |
-| Long press release | complete or cancel per state contract |
+| Press | open signal / confirm send |
+| Double press | save signal / regenerate draft |
+| Swipe up / down | back / next |
+| Long press | start voice capture |
+| Long press release | stop capture and transcribe |
 
-## Hardware verification status (honest)
+## Pairing / host config
 
-- `src/bridge/g2-bridge.ts` isolates every `@mint-vendor/mvp` SDK call. The SDK is
-  distributed through Even Realities' developer channel and was **not installable in
-  this build environment**, so the calls are typed locally from the documented
-  surface and marked for verification.
-- Verified in this build: the full state machine, gesture mapping and API payloads
-  (exercised by the companion's G2 Simulator, which runs the same reducer).
-- Unverified until hardware access: SDK handshake, gesture timing on real firmware,
-  microphone PCM buffer format, display-container rendering.
+The app stores `gw.g2.apiBase` and `gw.g2.token` in `localStorage`. Two ways to populate them:
 
-## Build & package
+1. **Setup page (recommended):** companion → Device Management → Issue pairing code; open
+   `setup.html` on the phone; enter API base + code. It calls `POST /api/v1/auth/pair`.
+2. **Launch URL:** `index.html?apiBase=https://host&pairCode=123456` (or `&token=…`).
+
+The backend must allow the WebView origin (`GLANCEWIRE_ALLOWED_ORIGINS`) and the manifest must
+whitelist the API origin in `app.json` → `permissions[network].whitelist`.
+
+## Build, test, package
 
 ```bash
 cd apps/g2-app
-bun install && bun run typecheck
-bash ../../scripts/package-ehpk.sh   # produces dist/glancewire-g2-<version>.ehpk
+npm install
+npm run typecheck
+npm run dev                         # Vite
+npx evenhub-simulator http://localhost:5173
+bash ../../scripts/package-ehpk.sh  # → dist/glancewire-g2-1.0.0.ehpk
 ```
 
-Pairing flow: companion → Device Management → "Issue pairing code" → the phone-side
-setup calls `POST /api/v1/auth/pair` → device token stored by Even Hub → the app
-boots with `window.GLANCEWIRE_HOST = { apiBase, token }`.
+`package-ehpk.sh` uses the official `evenhub pack` command and pins `--sdk-ver` to the installed
+SDK.
+
+## Verification status
+
+- Verified: TypeScript, Vite production build, official `.ehpk` pack, shared reducer tests,
+  API payloads, and the companion simulator running the same state machine.
+- Pending physical-device verification: touch timing on firmware, display composition, and the
+  glasses' four-mic PCM behavior. The PCM contract is 16 kHz S16LE mono, matching the SDK docs.

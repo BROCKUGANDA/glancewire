@@ -6,6 +6,7 @@
 import crypto from 'node:crypto'
 import { db } from '@/lib/db'
 import { hmac, randomDigits, randomToken, sha256, timingSafeEqual } from '@/lib/crypto'
+import { env } from '@/lib/env'
 import { logger } from '@/lib/logger'
 
 const log = logger('auth')
@@ -20,22 +21,24 @@ export interface AuthContext {
 
 const SESSION_TTL_MS = 12 * 60 * 60 * 1000 // 12h operator sessions
 const DEVICE_SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000 // 30d device sessions
-const PAIRING_TTL_MS = 5 * 60 * 1000
+
+const b64 = (s: string): string => Buffer.from(s, 'utf8').toString('base64url')
 
 const mintToken = (sessionId: string, tenantId: string): string =>
-  `gw1.${Buffer.from(sessionId).toString('base64url')}.${hmac(`${sessionId}:${tenantId}`)}`
+  `gw1.${b64(sessionId)}.${b64(tenantId)}.${hmac(`${sessionId}:${tenantId}`)}`
 
 const parseToken = (token: string): { sessionId: string; tenantId: string } | null => {
   const parts = token.split('.')
-  if (parts.length !== 3 || parts[0] !== 'gw1') return null
-  let sessionId: string
+  if (parts.length !== 4 || parts[0] !== 'gw1') return null
   try {
-    sessionId = Buffer.from(parts[1], 'base64url').toString('utf8')
+    const sessionId = Buffer.from(parts[1], 'base64url').toString('utf8')
+    const tenantId = Buffer.from(parts[2], 'base64url').toString('utf8')
+    if (!sessionId || !tenantId) return null
+    if (!timingSafeEqual(parts[3], hmac(`${sessionId}:${tenantId}`))) return null
+    return { sessionId, tenantId }
   } catch {
     return null
   }
-  // Tenant is re-resolved from the DB; the HMAC prevents session forgery.
-  return { sessionId, tenantId: '' }
 }
 
 export const createOperatorSession = async (tenantId: string, userId: string): Promise<{ token: string; expiresAt: Date }> => {
@@ -65,6 +68,7 @@ export const resolveAuth = async (authorizationHeader: string | null): Promise<A
   if (!parsed) return null
   const session = await db.session.findUnique({ where: { tokenHash: sha256(token) } })
   if (!session || session.revokedAt) return null
+  if (session.id !== parsed.sessionId || session.tenantId !== parsed.tenantId) return null
   if (session.expiresAt.getTime() < Date.now()) return null
   return {
     sessionId: session.id,
@@ -78,33 +82,68 @@ export const resolveAuth = async (authorizationHeader: string | null): Promise<A
 // ───────────────────────── G2 pairing ─────────────────────────
 
 export const issuePairingCode = async (tenantId: string, userId: string, deviceId: string): Promise<string> => {
-  const code = randomDigits(6)
-  await db.device.update({
-    where: { id: deviceId },
-    data: { pairingCode: code, pairingExpiresAt: new Date(Date.now() + PAIRING_TTL_MS), status: 'PAIRING' },
-  })
-  log.info('pairing code issued', { tenantId, userId, deviceId })
-  return code
+  const device = await db.device.findFirst({ where: { id: deviceId, tenantId, userId, kind: 'G2' } })
+  if (!device) throw new Error('Pairing device not found for this operator')
+  const expiresAt = new Date(Date.now() + env.pairingTtlMs)
+
+  // Six digits are guessable in aggregate, so an active code must be unique.
+  for (let attempt = 0; attempt < 8; attempt++) {
+    const code = randomDigits(6)
+    const collision = await db.device.findFirst({
+      where: { pairingCode: code, pairingExpiresAt: { gt: new Date() }, id: { not: deviceId } },
+      select: { id: true },
+    })
+    if (collision) continue
+    const updated = await db.device.updateMany({
+      where: { id: deviceId, tenantId, userId, kind: 'G2' },
+      data: { pairingCode: code, pairingExpiresAt: expiresAt, status: 'PAIRING' },
+    })
+    if (updated.count === 1) {
+      log.info('pairing code issued', { tenantId, userId, deviceId })
+      return code
+    }
+  }
+  throw new Error('Could not allocate a unique pairing code — retry')
 }
 
 export const pairWithCode = async (
   pairingCode: string,
   deviceName: string,
-): Promise<{ token: string; tenantId: string; userId: string; deviceId: string; expiresAt: Date } | { error: 'INVALID_CODE' | 'EXPIRED' }> => {
-  const device = await db.device.findFirst({
-    where: { pairingCode: pairingCode, status: 'PAIRING' },
+): Promise<{ token: string; deviceId: string; expiresAt: Date } | { error: 'INVALID_CODE' | 'EXPIRED' }> => {
+  const candidates = await db.device.findMany({
+    where: { pairingCode, status: 'PAIRING', pairingExpiresAt: { gt: new Date() } },
+    take: 2,
   })
-  if (!device || !device.pairingExpiresAt) return { error: 'INVALID_CODE' }
-  if (device.pairingExpiresAt.getTime() < Date.now()) {
-    await db.device.update({ where: { id: device.id }, data: { pairingCode: null, status: 'OFFLINE' } })
-    return { error: 'EXPIRED' }
+  if (candidates.length !== 1) {
+    const expired = await db.device.findFirst({
+      where: { pairingCode, status: 'PAIRING', pairingExpiresAt: { lte: new Date() } },
+      select: { id: true },
+    })
+    if (expired) {
+      await db.device.updateMany({ where: { id: expired.id, pairingCode }, data: { pairingCode: null, status: 'OFFLINE' } })
+      return { error: 'EXPIRED' }
+    }
+    return { error: 'INVALID_CODE' }
   }
-  await db.device.update({
-    where: { id: device.id },
-    data: { pairingCode: null, status: 'ONLINE', name: deviceName, pairedAt: new Date(), lastSeenAt: new Date() },
+  const device = candidates[0]
+  if (!device.pairingExpiresAt) return { error: 'INVALID_CODE' }
+
+  // Claim the code atomically: two devices cannot pair with the same code.
+  const claimed = await db.device.updateMany({
+    where: { id: device.id, pairingCode, status: 'PAIRING' },
+    data: {
+      pairingCode: null,
+      pairingExpiresAt: null,
+      status: 'ONLINE',
+      name: deviceName.trim().slice(0, 60) || device.name,
+      pairedAt: new Date(),
+      lastSeenAt: new Date(),
+    },
   })
+  if (claimed.count !== 1) return { error: 'INVALID_CODE' }
+
   const session = await createDeviceSession(device.tenantId, device.userId, device.id)
-  return { token: session.token, tenantId: device.tenantId, userId: device.userId, deviceId: device.id, expiresAt: session.expiresAt }
+  return { token: session.token, deviceId: device.id, expiresAt: session.expiresAt }
 }
 
 // ───────────────────────── Webhook secrets ─────────────────────────

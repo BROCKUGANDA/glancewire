@@ -20,7 +20,7 @@ jobs:
 
       - name: Prepare database
         run: |
-          mkdir -p db
+          mkdir -p prisma/db
           echo 'DATABASE_URL=file:./db/ci.db' > .env
           bun run db:push
 

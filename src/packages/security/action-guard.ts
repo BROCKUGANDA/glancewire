@@ -52,46 +52,74 @@ export const registerExecutor = (executor: ActionExecutor): void => {
 const SAFE_ACTIONS = new Set(['MARK_IMPORTANT', 'SAVE_SIGNAL', 'NONE'])
 
 export const createAction = async (input: CreateActionInput): Promise<{ actionId: string; status: string; expiresAt: Date; replayed: boolean }> => {
+  // Authorization: permission must exist on a connected integration and be allowed
+  // by the active focus profile. Deterministic gate — no AI involvement.
+  await assertPermission(input.tenantId, input.userId, input.permissionScope)
+
   // Idempotency: if the exact same operation was already requested, return it.
   const existing = await db.actionRequest.findUnique({ where: { idempotencyKey: input.idempotencyKey } })
-  if (existing && existing.tenantId === input.tenantId) {
-    const samePayload = existing.payloadJson === JSON.stringify(input.payload)
-    if (!samePayload) {
+  if (existing) {
+    if (existing.tenantId !== input.tenantId) {
+      throw new GwError(GwErrorCode.IDEMPOTENCY_CONFLICT, 'This idempotency key is not available')
+    }
+    if (existing.payloadJson !== JSON.stringify(input.payload)) {
       throw new GwError(GwErrorCode.IDEMPOTENCY_CONFLICT, 'This idempotency key was already used with a different payload')
     }
     if (existing.status === 'EXECUTED') {
       throw new GwError(GwErrorCode.DUPLICATE, 'This action was already executed — refusing to double-send', { actionId: existing.id })
     }
+    if (existing.status === 'EXPIRED') {
+      // The wearer may approve the same draft again after the confirmation window.
+      const reopened = await db.actionRequest.update({
+        where: { id: existing.id },
+        data: { status: 'AWAITING_CONFIRMATION', expiresAt: new Date(Date.now() + env.actionConfirmTtlMs) },
+      })
+      await recordAudit({
+        tenantId: input.tenantId, actor: input.actor, actorKind: 'user', action: 'action.reopened',
+        targetType: 'action_request', targetId: existing.id,
+        summary: `${input.actionType} reopened after confirmation expiry`,
+      })
+      return { actionId: reopened.id, status: reopened.status, expiresAt: reopened.expiresAt, replayed: false }
+    }
     return { actionId: existing.id, status: existing.status, expiresAt: existing.expiresAt, replayed: true }
   }
 
-  // Authorization: permission must exist on a connected integration and be allowed
-  // by the active focus profile. Deterministic gate — no AI involvement.
-  await assertPermission(input.tenantId, input.userId, input.permissionScope)
-
   const requiresConfirmation = input.requiresConfirmation ?? !SAFE_ACTIONS.has(input.actionType)
   const expiresAt = new Date(Date.now() + env.actionConfirmTtlMs)
-  const request = await db.actionRequest.create({
-    data: {
-      tenantId: input.tenantId,
-      userId: input.userId,
-      actor: input.actor,
-      source: input.source,
-      destination: input.destination,
-      actionType: input.actionType,
-      payloadJson: JSON.stringify(input.payload),
-      permissionScope: input.permissionScope,
-      requiresConfirmation,
-      idempotencyKey: input.idempotencyKey,
-      replyDraftId: input.replyDraftId,
-      status: requiresConfirmation ? 'AWAITING_CONFIRMATION' : 'CONFIRMED',
-      expiresAt,
-    },
-  })
+  let request
+  try {
+    request = await db.actionRequest.create({
+      data: {
+        tenantId: input.tenantId,
+        userId: input.userId,
+        actor: input.actor,
+        source: input.source,
+        destination: input.destination,
+        actionType: input.actionType,
+        payloadJson: JSON.stringify(input.payload),
+        permissionScope: input.permissionScope,
+        requiresConfirmation,
+        idempotencyKey: input.idempotencyKey,
+        replyDraftId: input.replyDraftId,
+        status: requiresConfirmation ? 'AWAITING_CONFIRMATION' : 'CONFIRMED',
+        expiresAt,
+      },
+    })
+  } catch (err) {
+    const code = err && typeof err === 'object' && 'code' in err && typeof err.code === 'string' ? err.code : null
+    if (code !== 'P2002') throw err
+    // Two identical approvals raced. The unique idempotency key won; return that
+    // request instead of surfacing a 500 for a double tap.
+    const concurrent = await db.actionRequest.findUnique({ where: { idempotencyKey: input.idempotencyKey } })
+    if (concurrent && concurrent.tenantId === input.tenantId && concurrent.payloadJson === JSON.stringify(input.payload)) {
+      return { actionId: concurrent.id, status: concurrent.status, expiresAt: concurrent.expiresAt, replayed: true }
+    }
+    throw new GwError(GwErrorCode.IDEMPOTENCY_CONFLICT, 'This idempotency key is not available')
+  }
   await recordAudit({
     tenantId: input.tenantId,
     actor: input.actor,
-    actorKind: input.source === 'voice' ? 'user' : 'user',
+    actorKind: 'user',
     action: 'action.requested',
     targetType: 'action_request',
     targetId: request.id,
@@ -102,6 +130,15 @@ export const createAction = async (input: CreateActionInput): Promise<{ actionId
 }
 
 export const assertPermission = async (tenantId: string, userId: string, scope: string): Promise<void> => {
+  if (scope === 'telegram:send_messages') {
+    const consent = await db.consentRecord.findFirst({
+      where: { tenantId, userId, subject: 'outbound_messaging', revokedAt: null, granted: true },
+      orderBy: { grantedAt: 'desc' },
+    })
+    if (!consent) {
+      throw new GwError(GwErrorCode.ACTION_DENIED, 'Outbound messaging consent is revoked — re-enable it in Privacy & Security')
+    }
+  }
   const integration = await db.integration.findFirst({
     where: {
       tenantId,
@@ -140,7 +177,14 @@ export const confirmAction = async (tenantId: string, actionId: string, actor: s
     })
     throw new GwError(GwErrorCode.FORBIDDEN, 'Only the requesting actor can confirm this action')
   }
-  await db.actionRequest.update({ where: { id: actionId }, data: { status: 'CONFIRMED' } })
+  // Conditional update closes the confirm/cancel/expire race: exactly one wins.
+  const confirmed = await db.actionRequest.updateMany({
+    where: { id: actionId, tenantId, status: 'AWAITING_CONFIRMATION', expiresAt: { gt: new Date() } },
+    data: { status: 'CONFIRMED' },
+  })
+  if (confirmed.count !== 1) {
+    throw new GwError(GwErrorCode.CONFLICT, 'Action changed state before confirmation — refresh and retry')
+  }
   await recordAudit({
     tenantId, actor, actorKind: 'user', action: 'action.confirmed', targetType: 'action_request', targetId: actionId,
     summary: `${request.actionType} confirmed`,
@@ -154,18 +198,28 @@ export const executeConfirmedAction = async (tenantId: string, actionId: string)
   if (request.status === 'EXECUTED') {
     throw new GwError(GwErrorCode.DUPLICATE, 'Action already executed — replay refused')
   }
-  if (request.status !== 'CONFIRMED' && request.status !== 'EXECUTING') {
+  if (request.status !== 'CONFIRMED') {
+    if (request.status === 'EXECUTING') throw new GwError(GwErrorCode.CONFLICT, 'Action is already executing')
     throw new GwError(GwErrorCode.CONFLICT, `Action is ${request.status} — confirm first`)
   }
-  if (request.expiresAt.getTime() < Date.now() && request.status === 'CONFIRMED') {
-    await db.actionRequest.update({ where: { id: actionId }, data: { status: 'EXPIRED' } })
+  if (request.expiresAt.getTime() < Date.now()) {
+    await db.actionRequest.updateMany({ where: { id: actionId, status: 'CONFIRMED' }, data: { status: 'EXPIRED' } })
     throw new GwError(GwErrorCode.CONFIRMATION_EXPIRED, 'Confirmation expired before execution')
   }
 
+  // Permissions may have been revoked between approval and confirmation.
+  await assertPermission(tenantId, request.userId, request.permissionScope)
   const executor = executors.get(request.permissionScope)
   if (!executor) throw new GwError(GwErrorCode.INTERNAL, `No executor registered for ${request.permissionScope}`)
 
-  await db.actionRequest.update({ where: { id: actionId }, data: { status: 'EXECUTING' } })
+  // Atomic claim: a concurrent confirm/execute pair cannot both reach the executor.
+  const claimed = await db.actionRequest.updateMany({
+    where: { id: actionId, tenantId, status: 'CONFIRMED', expiresAt: { gt: new Date() } },
+    data: { status: 'EXECUTING' },
+  })
+  if (claimed.count !== 1) {
+    throw new GwError(GwErrorCode.CONFLICT, 'Action is already executing or changed state')
+  }
   try {
     const payload = JSON.parse(request.payloadJson) as Record<string, unknown>
     const result = await executor.execute(payload, tenantId)
@@ -206,7 +260,16 @@ export const cancelAction = async (tenantId: string, actionId: string, actor: st
   if (['EXECUTED', 'CANCELLED', 'EXPIRED'].includes(request.status)) {
     throw new GwError(GwErrorCode.CONFLICT, `Action already ${request.status}`)
   }
-  await db.actionRequest.update({ where: { id: actionId }, data: { status: 'CANCELLED' } })
+  if (request.actor !== actor && actor !== `user:${request.userId}`) {
+    throw new GwError(GwErrorCode.FORBIDDEN, 'Only the requesting actor can cancel this action')
+  }
+  const cancelled = await db.actionRequest.updateMany({
+    where: { id: actionId, tenantId, status: { in: ['AWAITING_CONFIRMATION', 'CONFIRMED'] } },
+    data: { status: 'CANCELLED' },
+  })
+  if (cancelled.count !== 1) {
+    throw new GwError(GwErrorCode.CONFLICT, 'Action already executing or completed')
+  }
   if (request.replyDraftId) {
     await db.replyDraft.updateMany({ where: { id: request.replyDraftId, tenantId }, data: { status: 'CANCELLED' } })
   }

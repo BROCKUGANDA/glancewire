@@ -2,42 +2,43 @@
 
 ## Runtime topology
 
-- **Sandbox/demo**: one Next.js process (port 3000) behind the TLS gateway; SQLite; in-memory bus,
-  rate limiter and long-poll registry; simulator enabled.
-- **Production**: containerized app (see `infrastructure/docker/`), PostgreSQL
-  (`infrastructure/database/postgres/`), Redis for pub/sub + rate limiting
-  (`infrastructure/redis/README.md`), dedicated worker for long-poll and digest jobs
-  (`infrastructure/deployment/`).
+- **Demo and production-local**: one Next.js standalone container (port 3000), SQLite on the
+  `glancewire-data` volume, in-process bus/rate-limiter/long-poll registry, simulator optional.
+- **Scale-out is not shipped.** Redis pub/sub and rate-limit adapters are a documented target in
+  `infrastructure/redis/`; until they exist, run exactly one instance and one long-poll worker.
 
 ## Environment
 
-See `.env.example`. Critical: `GLANCEWIRE_APP_SECRET` must be 32+ bytes and identical across
-instances (it keys session HMACs and credential encryption).
+See `.env.example`.
+
+- `GLANCEWIRE_APP_SECRET` is mandatory in production (32+ chars). Absence fails closed.
+- `GLANCEWIRE_DEMO_MODE` defaults to false in production. Set true only for the public demo.
+- `GLANCEWIRE_ALLOWED_ORIGINS` controls CORS for the G2 WebView; `*` is development-only.
 
 ## Observability
 
 - Structured JSON logs (stdout) with scope + level; redaction at write time (`logger.ts`).
-- Correlation IDs: every API response echoes one; audit rows store them — use for tracing a request
-  across pipeline → action → audit.
-- Audit trail doubles as the ops timeline: `GET /api/v1/audit?limit=200`.
-- Health probes: `GET /api/v1/integrations/telegram/webhook` (webhook service) and Telegram
-  diagnostics for provider health. Monitoring notes: `infrastructure/monitoring/`.
+  Prisma SQL query logging is disabled so message content cannot leak into logs.
+- Correlation IDs: every API response echoes one; audit rows store them.
+- Audit trail: `GET /api/v1/audit?limit=200`.
+- Health: `GET /api` (liveness + database round-trip); `GET /api/v1/integrations/telegram/webhook`
+  is a webhook-service probe only.
+- Telegram diagnostics: `GET /api/v1/integrations/telegram/diagnostics?connectionId=…`.
 
 ## Routine operations
 
 | Task | How |
 | --- | --- |
-| Rotate app secret | Re-encrypt stored bot tokens after rotation (tokens are AES-GCM with a secret-derived key); sessions invalidate (users re-pair devices). |
-| Rotate a Telegram bot token | Revoke via BotFather → diagnostics flags it → re-pair with the new token (old ciphertext removed on overwrite). |
-| Purge old data | Privacy & Security → "Purge beyond retention" (or `POST /privacy/delete {mode:"retention"}`). |
-| Full data wipe | "Delete everything" (`mode:"all"`); integrations/devices/audit retained by design. |
-| Inspect pipeline health | `messageEvents` states (RECEIVED→PROCESSED / DEDUPLICATED / FAILED) via audit + DB; FAILED rows carry the error. |
-| Telegram outage response | Diagnostics → health UNREACHABLE; long-poll backs off; webhook deliveries resume automatically after provider recovery (Telegram retries non-2xx only for auth failures we do not emit). |
+| Rotate app secret | Re-encrypt stored bot tokens after rotation (tokens use a secret-derived key); sessions and device tokens invalidate — re-pair devices. |
+| Rotate a Telegram bot token | Revoke via BotFather → diagnostics flags it → re-pair with the new token. |
+| Purge old data | Privacy & Security → "Purge beyond retention", or `POST /privacy/delete {mode:"retention"}`. |
+| Full communication-data wipe | `mode:"all"` removes messages, signals, commitments, drafts, actions, deliveries, events and conversations in FK-safe order; identity, integrations, devices and audit remain. |
+| Inspect pipeline health | `messageEvents` states (RECEIVED→PROCESSED / DEDUPLICATED / FAILED); FAILED rows carry the error. |
+| Revoke a consent | Privacy center; voice revocation also disables voice on the active profile, outbound revocation blocks new sends, AI revocation forces deterministic fallbacks. |
+| Telegram outage | Diagnostics shows UNREACHABLE; long-poll backs off; webhook deliveries resume after provider recovery. |
 
-## Scaling notes
+## Backups
 
-- The app is stateless except: long-poll registry (move to the worker), rate limiter (Redis adapter),
-  event bus (Redis pub/sub adapter). Interfaces are stable — see `infrastructure/redis/README.md`.
-- AI budget guard is per-tenant/day and persisted, safe across instances.
-- SQLite → PostgreSQL migration: apply the production schema; Prisma datasource swap; JSONB mapping
-  documented in the schema file header.
+Back up the SQLite file (`/data/glancewire.db`) with the container stopped or via SQLite's online
+backup API. Bot tokens are encrypted with `GLANCEWIRE_APP_SECRET`; a backup without the matching
+secret cannot decrypt them.

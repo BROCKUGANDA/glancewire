@@ -107,11 +107,19 @@ export function G2Simulator() {
       }
       if (before === 'replyPreview' && e.gesture === 'double_press' && sig?.conversationId) {
         try {
+          if (after.pendingAction) {
+            await api.post(`/api/v1/actions/${after.pendingAction.actionId}/cancel`).catch(() => undefined)
+          }
           const r = await api.post<{ draftId: string; body: string }>('/api/v1/replies/draft', {
             conversationId: sig.conversationId, signalId: sig.id, style: 'concise',
           })
-          dispatch({ kind: 'draft_ready', draft: { replyDraftId: r.draftId, body: r.body, destination: 'regenerated' } })
-        } catch { /* surfaced via error state by api layer */ }
+          const approved = await api.post<{ actionId: string; destination: string; expiresAt: string; snippet: string }>(`/api/v1/replies/${r.draftId}/approve`, {})
+          wearer.setActive({ activeDraftId: r.draftId, activeDraftBody: r.body })
+          dispatch({ kind: 'draft_ready', draft: { replyDraftId: r.draftId, body: r.body, destination: approved.destination } })
+          dispatch({ kind: 'action_requested', actionId: approved.actionId, destination: approved.destination, snippet: approved.snippet, expiresAt: new Date(approved.expiresAt).getTime() })
+        } catch (err) {
+          dispatch({ kind: 'error', code: 'INTERNAL', hint: err instanceof Error ? err.message.slice(0, 60) : 'Regenerate failed' })
+        }
         return
       }
       if (before === 'actionConfirm' && e.gesture === 'single_press' && after.pendingAction) {
@@ -252,7 +260,7 @@ export function G2Simulator() {
           height={G2_DISPLAY.height}
           className="w-full rounded-lg border border-white/20 shadow-[0_0_40px_rgba(131,229,180,0.08)]"
           role="img"
-          aria-label={`G2 simulator display, state ${ctx.state}`}
+          aria-label={`G2 simulator display, state ${ctx.state}. ${renderG2Frame(ctx).lines.map((line) => line.text).join('. ')}`}
           onClick={() => gesture('single_press')}
           onDoubleClick={() => gesture('double_press')}
         />

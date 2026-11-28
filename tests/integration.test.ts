@@ -10,6 +10,7 @@ import { ingestMessage } from '@/packages/signal-engine/pipeline'
 import { createAction, confirmAction, executeConfirmedAction, cancelAction } from '@/packages/security/action-guard'
 import { executeVoiceCommand } from '@/packages/voice-engine/voice'
 import { registerExecutor } from '@/packages/security/action-guard'
+import { ingestTelegramUpdate } from '@/packages/telegram-adapter/adapter'
 
 let tenantId: string
 let userId: string
@@ -73,6 +74,9 @@ beforeAll(async () => {
     },
   })
   integrationId = integration.id
+  await db.consentRecord.create({
+    data: { tenantId, userId, subject: 'outbound_messaging', scope: 'test fixture', granted: true },
+  })
 })
 
 afterAll(async () => {
@@ -141,6 +145,39 @@ describe('EPIC 01 — ingestion pipeline', () => {
   })
 })
 
+describe('EPIC 07 — Telegram chat discovery', () => {
+  it('discovers chats before selection, then ingests only after explicit opt-in', async () => {
+    const integration = await db.integration.create({
+      data: { tenantId, userId, provider: 'TELEGRAM', status: 'CONNECTED', displayName: 'Telegram test' },
+    })
+    const connection = await db.telegramConnection.create({
+      data: { tenantId, integrationId: integration.id, mode: 'OFF', healthStatus: 'HEALTHY' },
+    })
+    await db.consentRecord.create({
+      data: { tenantId, userId, subject: 'telegram_ingestion', scope: 'test fixture', granted: true },
+    })
+    const update = {
+      update_id: 77,
+      message: {
+        message_id: 1, date: Math.floor(Date.now() / 1000),
+        chat: { id: -100777, type: 'supergroup' as const, title: 'Discovery Thread' },
+        from: { id: 3, is_bot: false, first_name: 'Maya' },
+        text: 'Please review the launch checklist before tomorrow.',
+      },
+    }
+    const first = await ingestTelegramUpdate(update, { tenantId, integrationId: integration.id, simulated: false })
+    expect(first.processed).toBe(false)
+    const discovered = await db.telegramChat.findFirst({
+      where: { connectionId: connection.id, telegramChatId: '-100777' },
+    })
+    expect(discovered?.selected).toBe(false)
+
+    await db.telegramChat.update({ where: { id: discovered!.id }, data: { selected: true } })
+    const second = await ingestTelegramUpdate(update, { tenantId, integrationId: integration.id, simulated: false })
+    expect(second.processed).toBe(true)
+  })
+})
+
 describe('EPIC 10 — Action Guard', () => {
   it('enforces permission scope before creating an action', async () => {
     await expect(createAction({
@@ -203,6 +240,37 @@ describe('EPIC 10 — Action Guard', () => {
     })
     await cancelAction(tenantId, action.actionId, `user:${userId}`)
     await expect(executeConfirmedAction(tenantId, action.actionId)).rejects.toThrow(/CANCELLED/)
+  })
+
+  it('concurrent execution attempts produce exactly one side effect', async () => {
+    const action = await createAction({
+      tenantId, userId, actor: `user:${userId}`, source: 'companion',
+      actionType: 'SEND_TELEGRAM_MESSAGE', destination: 'telegram:x',
+      payload: { n: 9 }, permissionScope: 'test:noop', idempotencyKey: 'exec-race',
+    })
+    await confirmAction(tenantId, action.actionId, `user:${userId}`)
+    const results = await Promise.allSettled([
+      executeConfirmedAction(tenantId, action.actionId),
+      executeConfirmedAction(tenantId, action.actionId),
+    ])
+    expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1)
+    expect(results.filter((r) => r.status === 'rejected')).toHaveLength(1)
+    expect(await db.actionExecution.count({ where: { tenantId, actionRequestId: action.actionId } })).toBe(1)
+  })
+
+  it('revoked outbound consent blocks a new send before any action is created', async () => {
+    await db.consentRecord.updateMany({
+      where: { tenantId, userId, subject: 'outbound_messaging', revokedAt: null },
+      data: { revokedAt: new Date() },
+    })
+    await expect(createAction({
+      tenantId, userId, actor: `user:${userId}`, source: 'companion',
+      actionType: 'SEND_TELEGRAM_MESSAGE', destination: 'telegram:x',
+      payload: { n: 10 }, permissionScope: 'telegram:send_messages', idempotencyKey: 'consent-revoked',
+    })).rejects.toThrow(/consent/i)
+    await db.consentRecord.create({
+      data: { tenantId, userId, subject: 'outbound_messaging', scope: 'restored by test', granted: true },
+    })
   })
 })
 

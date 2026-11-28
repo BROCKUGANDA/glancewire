@@ -45,10 +45,10 @@ teams, financial operations, emergency coordination, field workers.
 
 ## Experience walkthrough (3 minutes, mirrors DEMO-SCRIPT.md)
 
-1. Signal arrives (simulator-labeled): urgent client incident → G2 pulses, P80 CRITICAL.
+1. Signal arrives (simulator-labeled): urgent client incident → G2 pulses, P83 CRITICAL.
 2. Voice: "What matters?" → spoken summary of the top signal.
 3. Press → thread summary with open questions → hold → AI draft on the display.
-4. Press → confirmation screen with countdown → press → "Sent ✓" (labeled in simulator mode).
+4. Press → confirmation screen with countdown → press → "Sent OK" (labeled in simulator mode).
 5. Companion: Reply Studio shows the same draft with edit/shorten/tone controls; Commitments
    timeline shows the detected task with an inferred due date, labeled.
 6. Privacy & Security: revoke voice consent → voice locks on the active profile; export data;

@@ -5,7 +5,7 @@ import { withApi, ok, GwError } from '@/lib/http'
 /** GET /api/v1/conversations/:id — message history for the conversation inspector. */
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
-  return withApi(req, { auth: 'required', rateLimit: { key: 'conv-detail', limit: 180, windowMs: 60_000 } }, async ({ auth, corr }) => {
+  return withApi(req, { auth: 'required', allow: ['OPERATOR', 'DEVICE'], rateLimit: { key: 'conv-detail', limit: 180, windowMs: 60_000 } }, async ({ auth, corr }) => {
     if (!auth) throw new GwError('UNAUTHORIZED', 'unreachable')
     const conversation = await db.conversation.findFirst({
       where: { id, tenantId: auth.tenantId },

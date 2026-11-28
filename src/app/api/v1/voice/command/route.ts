@@ -5,7 +5,7 @@ import { voiceTextSchema } from '@/packages/contracts'
 
 /** POST /api/v1/voice/command — transcript (ASR or typed) → intent → execution. */
 export async function POST(req: NextRequest) {
-  return withApi(req, { auth: 'required', rateLimit: { key: 'voice-command', limit: 40, windowMs: 60_000 }, maxBytes: 4_096 }, async ({ auth, corr }) => {
+  return withApi(req, { auth: 'required', allow: ['OPERATOR', 'DEVICE'], rateLimit: { key: 'voice-command', limit: 40, windowMs: 60_000 }, maxBytes: 4_096 }, async ({ auth, corr }) => {
     if (!auth) throw new GwError('UNAUTHORIZED', 'unreachable')
     const body = await parseJsonBody(req, voiceTextSchema)
     const contextRaw = await req.headers.get('x-gw-voice-context')

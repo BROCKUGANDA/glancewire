@@ -32,6 +32,7 @@ yarn-error.log*
 
 # env files (can opt-in for committing if needed)
 .env*
+!.env.example
 
 # vercel
 .vercel
@@ -54,3 +55,8 @@ server.log
 /skills/
 # local database
 db/
+
+# G2 build output
+apps/g2-app/dist/
+apps/g2-app/node_modules/
+.tmp/

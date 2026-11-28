@@ -10,12 +10,18 @@ import type { G2SignalItem } from '@/packages/domain/g2-state-machine'
  * active signal set the wearer should see.
  */
 export async function GET(req: NextRequest) {
-  return withApi(req, { auth: 'required', rateLimit: { key: 'g2-feed', limit: 600, windowMs: 60_000 } }, async ({ auth, corr }) => {
+  return withApi(req, { auth: 'required', allow: ['OPERATOR', 'DEVICE'], rateLimit: { key: 'g2-feed', limit: 600, windowMs: 60_000 } }, async ({ auth, corr }) => {
     if (!auth) throw new GwError('UNAUTHORIZED', 'unreachable')
     const user = await db.user.findFirst({ where: { id: auth.userId } })
     const profile = user ? await db.focusProfile.findFirst({ where: { userId: user.id, active: true } }) : null
     const signals = await db.signal.findMany({
-      where: { tenantId: auth.tenantId, status: { in: ['NEW', 'SEEN', 'SAVED'] } },
+      where: {
+        tenantId: auth.tenantId,
+        status: { in: ['NEW', 'SEEN', 'SAVED'] },
+        // A DEVICE session only receives what the active profile actually delivered.
+        // The operator simulator intentionally sees suppressed signals for debugging.
+        ...(auth.kind === 'DEVICE' ? { deliveredToG2: true } : {}),
+      },
       orderBy: { priority: 'desc' },
       take: 8,
     })

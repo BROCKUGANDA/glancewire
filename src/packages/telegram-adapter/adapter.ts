@@ -12,8 +12,9 @@ import {
   deleteWebhook, getMe, getUpdates, getWebhookInfo, sendMessage, setWebhook,
   TelegramApiError, type TgUpdate,
 } from './client'
-import { chatFromUpdate, normalizeTelegramUpdate } from './normalize'
+import { chatFromUpdate, normalizeTelegramUpdate, MalformedUpdateError } from './normalize'
 import { ingestMessage } from '@/packages/signal-engine/pipeline'
+import { tenantConsent } from '@/lib/consent'
 import { bus } from '@/lib/bus'
 
 const log = logger('telegram')
@@ -141,20 +142,31 @@ export const ingestTelegramUpdate = async (
   update: TgUpdate,
   ctx: { tenantId: string; integrationId: string; simulated: boolean },
 ): Promise<IngestUpdateOutcome> => {
-  // Explicit chat selection: only chats the tenant opted into are ingested.
+  if (!ctx.simulated && !(await tenantConsent(ctx.tenantId, 'telegram_ingestion'))) {
+    return { processed: false, skipped: true, error: 'Telegram ingestion consent is revoked' }
+  }
   const chatInfo = chatFromUpdate(update)
   if (!chatInfo) return { processed: false, skipped: true, error: 'no chat in update' }
-  const chat = await db.telegramChat.findFirst({
-    where: { tenantId: ctx.tenantId, telegramChatId: chatInfo.telegramChatId, selected: true },
+  const connection = await db.telegramConnection.findFirst({
+    where: { tenantId: ctx.tenantId, integrationId: ctx.integrationId },
+    select: { id: true },
   })
-  if (!chat) {
+  if (!connection) return { processed: false, skipped: true, error: 'Telegram connection not found' }
+
+  // Discovery is metadata-only. Content is never persisted until the wearer
+  // explicitly selects the chat; this is what makes the selection UI reachable.
+  const chat = await db.telegramChat.upsert({
+    where: { connectionId_telegramChatId: { connectionId: connection.id, telegramChatId: chatInfo.telegramChatId } },
+    create: {
+      tenantId: ctx.tenantId, connectionId: connection.id,
+      telegramChatId: chatInfo.telegramChatId, title: chatInfo.title,
+      type: chatInfo.type, selected: false, lastSyncedAt: new Date(),
+    },
+    update: { title: chatInfo.title, type: chatInfo.type, lastSyncedAt: new Date() },
+  })
+  if (!chat.selected) {
     return { processed: false, skipped: true, error: `Chat ${chatInfo.telegramChatId} is not selected for ingestion` }
   }
-  // Upsert chat metadata + member status where available (bot API permission inspection).
-  await db.telegramChat.update({
-    where: { id: chat.id },
-    data: { title: chatInfo.title, type: chatInfo.type, lastSyncedAt: new Date() },
-  })
 
   const normalized = normalizeTelegramUpdate(update, ctx)
   if (!normalized) return { processed: false, skipped: true, error: 'service message — nothing to ingest' }
@@ -205,13 +217,20 @@ const pollLoop = async (connectionId: string, state: { stop: boolean }): Promise
       const updates = await getUpdates(token, conn.telegramOffset, 25)
       failures = 0
       for (const update of updates) {
-        await db.telegramConnection.update({ where: { id: connectionId }, data: { telegramOffset: update.update_id + 1 } })
         try {
-          await ingestTelegramUpdate(update, { tenantId: conn.tenantId, integrationId: conn.integrationId, simulated: false })
+          const outcome = await ingestTelegramUpdate(update, { tenantId: conn.tenantId, integrationId: conn.integrationId, simulated: false })
+          if (!outcome.processed && outcome.error) {
+            log.info('update skipped', { connectionId, updateId: update.update_id, reason: outcome.error.slice(0, 120) })
+          }
         } catch (err) {
-          // One malformed update must not stop the poll loop.
-          log.warn('update ingestion failed', { connectionId, err: String(err).slice(0, 140) })
+          if (!(err instanceof MalformedUpdateError)) {
+            // Transient/DB failure: keep the offset so Telegram redelivers the update.
+            throw err
+          }
+          // Poison update: acknowledge it explicitly instead of looping forever.
+          log.warn('malformed update discarded', { connectionId, updateId: update.update_id, err: String(err).slice(0, 140) })
         }
+        await db.telegramConnection.update({ where: { id: connectionId }, data: { telegramOffset: update.update_id + 1 } })
       }
       await db.telegramConnection.update({ where: { id: connectionId }, data: { healthStatus: 'HEALTHY', lastHealthCheckAt: new Date() } })
     } catch (err) {
@@ -294,14 +313,22 @@ registerExecutor({
     const sent = await sendMessage(token, chatId, body)
     const conversation = await db.conversation.findFirst({ where: { tenantId, channel: 'TELEGRAM', externalId: chatId } })
     if (conversation) {
-      await db.message.create({
-        data: {
-          tenantId, conversationId: conversation.id, externalMessageId: `out:${sent.message_id}`,
-          senderName: `@${conn.botUsername ?? 'bot'}`, direction: 'OUTBOUND',
-          content: body, status: 'SENT', dedupKey: `tg-out-${chatId}-${sent.message_id}`,
-          sentAt: new Date(),
-        },
-      })
+      // Telegram has already accepted the message. A local mirror failure must not
+      // turn a successful send into FAILED (which could invite a double-send).
+      try {
+        await db.message.create({
+          data: {
+            tenantId, conversationId: conversation.id, externalMessageId: `out:${sent.message_id}`,
+            senderName: `@${conn.botUsername ?? 'bot'}`, direction: 'OUTBOUND',
+            content: body, status: 'SENT', dedupKey: `tg-out-${chatId}-${sent.message_id}`,
+            sentAt: new Date(),
+          },
+        })
+      } catch (err) {
+        log.warn('outbound mirror failed after Telegram accepted the message', {
+          tenantId, chatId, messageId: sent.message_id, err: String(err).slice(0, 140),
+        })
+      }
     }
     await bus.emit('telegram.message_sent', { tenantId, conversationId: conversation?.id ?? '', externalRef: String(sent.message_id), simulated: false })
     return { externalRef: String(sent.message_id), detail: { chatId, messageId: sent.message_id }, simulated: false }

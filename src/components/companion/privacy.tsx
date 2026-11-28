@@ -28,6 +28,10 @@ export function Privacy() {
     queryKey: ['device-status'],
     queryFn: () => api.get('/api/v1/device/status'),
   })
+  const consentQuery = useQuery<{ states: ConsentStates }>({
+    queryKey: ['consent'],
+    queryFn: () => api.get('/api/v1/consent'),
+  })
   const [busy, setBusy] = useState(false)
 
   const consent = useMutation<{ subject: string; granted: boolean; states: ConsentStates }, Error, { subject: string; granted: boolean }>({
@@ -62,16 +66,7 @@ export function Privacy() {
     onError: (e) => toast.error(e.message),
   })
 
-  // Consent states are part of the export; query a lightweight source: the consent POST response carries states.
-  const states: ConsentStates = ((): ConsentStates => {
-    const cached = qc.getQueryData<ConsentStates>(['consent-states'])
-    return cached ?? {
-      telegram_ingestion: { granted: true, at: 'bootstrap' },
-      ai_processing: { granted: true, at: 'bootstrap' },
-      voice_processing: { granted: true, at: 'bootstrap' },
-      outbound_messaging: { granted: true, at: 'bootstrap' },
-    }
-  })()
+  const states: ConsentStates = consentQuery.data?.states ?? {}
 
   return (
     <div className="space-y-5 max-w-3xl">
@@ -82,12 +77,17 @@ export function Privacy() {
 
       <section className="gw-panel rounded-lg p-5 space-y-4" aria-label="Consent center">
         <h2 className="text-sm font-semibold tracking-wider flex items-center gap-2"><ShieldCheck className="h-4 w-4 text-signal" aria-hidden /> CONSENT CENTER</h2>
+        {consentQuery.isLoading && <Skeleton className="h-24 rounded-md" />}
+        {consentQuery.isError && <p className="text-xs text-crit" role="alert">Consent state failed to load: {consentQuery.error.message}</p>}
         {SUBJECTS.map((s) => (
           <div key={s.key} className="flex items-center justify-between gap-4">
             <div>
               <span className="text-sm font-medium">{s.label}</span>
               <p className="text-xs text-muted-foreground">{s.description}</p>
-              <p className="gw-mono normal-case mt-0.5">state: {states[s.key]?.granted ? 'granted' : 'revoked'} {states[s.key]?.at !== 'bootstrap' ? `· ${new Date(states[s.key]?.at).toLocaleString()}` : ''}</p>
+              <p className="gw-mono normal-case mt-0.5">
+                state: {states[s.key]?.granted ? 'granted' : 'not granted'}
+                {states[s.key]?.at && states[s.key].at !== 'never' ? ` · ${new Date(states[s.key].at).toLocaleString()}` : ''}
+              </p>
             </div>
             <Switch
               checked={states[s.key]?.granted ?? false}

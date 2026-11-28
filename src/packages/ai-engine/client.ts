@@ -15,6 +15,7 @@ import { env } from '@/lib/env'
 import { logger } from '@/lib/logger'
 import { recordAudit } from '@/packages/telemetry/audit'
 import { GwErrorCode } from '@/packages/security/types'
+import { tenantConsent } from '@/lib/consent'
 
 const log = logger('ai-engine')
 
@@ -129,6 +130,9 @@ const tryParse = <T>(text: string, schema: z.ZodType<T>): { ok: true; value: T }
 
 /** Daily AI budget enforced from persisted audit trail (restart-safe). */
 export const assertAiBudget = async (tenantId: string): Promise<void> => {
+  if (!(await tenantConsent(tenantId, 'ai_processing'))) {
+    throw Object.assign(new Error('AI processing consent is revoked — deterministic engine answering'), { code: GwErrorCode.AI_UNAVAILABLE })
+  }
   const user = await db.user.findFirst({ where: { tenantId } })
   const prefs = user ? await db.userPreferences.findUnique({ where: { userId: user.id } }) : null
   const budget = prefs?.aiBudgetPerDay ?? 400

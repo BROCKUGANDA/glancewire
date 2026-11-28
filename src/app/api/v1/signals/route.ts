@@ -9,11 +9,19 @@ export async function GET(req: NextRequest) {
     if (!auth) throw new GwError('UNAUTHORIZED', 'unreachable')
     await sweepExpiredActions(auth.tenantId)
     const url = new URL(req.url)
-    const status = url.searchParams.get('status')
-    const limit = Math.min(100, Math.max(1, Number(url.searchParams.get('limit') ?? 50)))
+    const validStatuses = ['NEW', 'SEEN', 'SAVED', 'DISMISSED', 'ACTED', 'EXPIRED']
+    const requestedStatus = url.searchParams.get('status')
+    const status = requestedStatus && validStatuses.includes(requestedStatus) ? requestedStatus : null
+    const actionability = url.searchParams.get('actionability')
+    const limitValue = Number(url.searchParams.get('limit') ?? 50)
+    const limit = Number.isFinite(limitValue) ? Math.min(100, Math.max(1, limitValue)) : 50
     const statuses = status ? [status] : ['NEW', 'SEEN', 'SAVED']
     const signals = await db.signal.findMany({
-      where: { tenantId: auth.tenantId, status: { in: statuses } },
+      where: {
+        tenantId: auth.tenantId,
+        status: { in: statuses },
+        ...(actionability ? { actionability } : {}),
+      },
       orderBy: [{ priority: 'desc' }, { createdAt: 'desc' }],
       take: limit,
     })

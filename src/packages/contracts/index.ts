@@ -87,7 +87,7 @@ export type ProfileKey = z.infer<typeof profileKeySchema>
 export const profileUpdateSchema = z.object({
   key: profileKeySchema,
   name: z.string().min(1).max(60).optional(),
-  allowedSources: z.array(z.string()).max(10).optional(),
+  allowedSources: z.array(z.enum(['TELEGRAM', 'SIMULATOR'])).max(10).optional(),
   priorityThreshold: z.number().int().min(0).max(100).optional(),
   quietStart: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).nullable().optional(),
   quietEnd: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).nullable().optional(),
@@ -113,7 +113,7 @@ export const chatSelectionSchema = z.object({
 
 export const telegramModeSchema = z.object({
   mode: z.enum(['WEBHOOK', 'LONGPOLL', 'OFF']),
-  webhookBaseUrl: z.string().url().max(300).optional(),
+  webhookBaseUrl: z.string().url().max(300).refine((value) => value.startsWith('https://'), 'Webhook base URL must use HTTPS').optional(),
 })
 
 export const commitmentUpdateSchema = z.object({

@@ -13,7 +13,7 @@ import crypto from 'node:crypto'
  */
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
-  return withApi(req, { auth: 'required', maxBytes: 8_192 }, async ({ auth, corr }) => {
+  return withApi(req, { auth: 'required', allow: ['OPERATOR', 'DEVICE'], maxBytes: 8_192 }, async ({ auth, corr }) => {
     if (!auth) throw new GwError('UNAUTHORIZED', 'unreachable')
     const body = await parseJsonBody(req, approveReplyRequestSchema)
     const draft = await db.replyDraft.findFirst({ where: { id, tenantId: auth.tenantId } })

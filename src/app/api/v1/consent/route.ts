@@ -3,6 +3,15 @@ import { db } from '@/lib/db'
 import { withApi, ok, parseJsonBody, GwError } from '@/lib/http'
 import { consentSchema } from '@/packages/contracts'
 import { recordAudit } from '@/packages/telemetry/audit'
+import { consentStates } from '@/lib/consent'
+
+/** GET /api/v1/consent — latest state per consent subject. */
+export async function GET(req: NextRequest) {
+  return withApi(req, { auth: 'required' }, async ({ auth, corr }) => {
+    if (!auth) throw new GwError('UNAUTHORIZED', 'unreachable')
+    return ok({ states: await consentStates(auth.tenantId, auth.userId) }, corr)
+  })
+}
 
 /** POST /api/v1/consent — grant or revoke a processing consent (EPIC 11). */
 export async function POST(req: NextRequest) {
@@ -32,17 +41,7 @@ export async function POST(req: NextRequest) {
       targetType: 'consent', targetId: body.subject,
       summary: `Consent ${body.granted ? 'granted' : 'revoked'}: ${body.subject}`,
     })
-    const consents = await db.consentRecord.findMany({
-      where: { tenantId: auth.tenantId, userId: auth.userId },
-      orderBy: { grantedAt: 'desc' },
-    })
-    // Latest state per subject.
-    const latest = new Map<string, { granted: boolean; at: string }>()
-    for (const c of consents) {
-      if (!latest.has(c.subject)) {
-        latest.set(c.subject, { granted: !c.revokedAt, at: (c.revokedAt ?? c.grantedAt).toISOString() })
-      }
-    }
-    return ok({ subject: body.subject, granted: body.granted, states: Object.fromEntries(latest) }, corr)
+    const states = await consentStates(auth.tenantId, auth.userId)
+    return ok({ subject: body.subject, granted: states[body.subject].granted, states }, corr)
   })
 }

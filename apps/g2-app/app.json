@@ -1,0 +1,23 @@
+{
+  "package_id": "dev.azimara.glancewire",
+  "edition": "202601",
+  "name": "GlanceWire",
+  "version": "1.0.0",
+  "min_sdk_version": "0.0.16",
+  "entrypoint": "index.html",
+  "permissions": [
+    {
+      "name": "network",
+      "desc": "Fetches the wearer's prioritized signals, thread summaries and approved reply actions from the GlanceWire backend.",
+      "whitelist": [
+        "https://glancewire.aiazimara.com",
+        "http://localhost:3000"
+      ]
+    },
+    {
+      "name": "g2-microphone",
+      "desc": "Captures a short voice command from the G2 microphone for speech-to-text; audio is not stored."
+    }
+  ],
+  "supported_languages": ["en"]
+}

@@ -1,52 +1,43 @@
 # Honest Implementation Status
 
-Last updated: 2026-11-28 (build v1.0.0, sandbox). Principle: never present simulated
-functionality as live functionality.
+Last updated: 2026-11-28 (v1.0.0). Principle: never present simulated functionality as live.
 
 ## Verified in this environment (real execution)
 
 | Capability | Evidence |
 | --- | --- |
-| Signal pipeline end-to-end (ingest → normalize → dedupe → classify → score → gate → persist → audit) | Live API runs (3 scenarios), 86 automated tests incl. real-DB integration |
-| Explainable priority scoring with configurable weights | Unit tests + signal `reason` field in live responses |
+| Signal pipeline end-to-end (ingest → normalize → dedupe → classify → score → gate → persist → audit) | 89 automated tests; live API runs through the production build |
+| Explainable priority scoring with configurable weights | Unit tests + live `reason` fields |
 | Deterministic commitment radar | Unit + integration tests, live commitments after scenario injection |
-| AI thread summaries, reply drafting, brief narrative (z-ai LLM, schema-validated) | Live API calls; anti-fabrication behavior observed; deterministic fallback path covered by fallback logic + tests of the deterministic composers |
-| Voice command execution (13 intents) | Intent grammar tests + live voice-command API execution |
-| Action Guard: permission gate, confirmation TTL, idempotency, replay refusal, cancellation | Live API runs (approve → confirm → EXECUTED → replay CONFLICT) + integration tests |
-| Telegram update normalization, webhook secret verification, SSRF guard | Unit tests |
-| G2 interaction logic (15 screens/states, 6 gestures) | Canonical state machine tests + companion simulator (same reducer) |
-| Privacy: consent registry, JSON export, retention purge, full wipe | API implemented + audited; export exercised |
-| Device pairing (6-digit codes → DEVICE sessions) | API implemented; pairing flow testable end-to-end in Device Management |
+| AI summaries, reply drafting, brief narrative | AI path is schema-validated with deterministic fallback; this sandbox had no provider credentials, so live verification exercised the fallback composers |
+| Voice command execution (13 intents) | Intent grammar tests + live typed command API; ASR consent gate verified live |
+| Action Guard: permission, consent, confirmation TTL, idempotency, atomic execution, replay refusal, cancellation | Integration tests incl. concurrent execution; live approve → confirm → EXECUTED → replay CONFLICT |
+| Telegram chat discovery, normalization, webhook secret verification, SSRF guard | Chat-discovery integration test + unit tests; live bot round-trip still needs a token |
+| G2 interaction logic (15 states, 6 gestures) | Canonical state-machine tests + companion simulator |
+| G2 packaging | Official `@evenrealities/even_hub_sdk@0.0.16`, Vite build, `evenhub pack` → `dist/glancewire-g2-1.0.0.ehpk` |
+| Privacy: consent GET/POST, JSON export, FK-safe retention/full wipe | Live API deletion run + audit |
+| Device pairing (6-digit codes → least-privilege DEVICE sessions) | Live pairing + device-scope denial checks |
+| CORS for the Even Hub WebView | Live preflight `204` with allow headers |
 
 ## Real integrations implemented, pending external verification
 
-| Integration | What is real | What remains unverified | Exact gap |
-| --- | --- | --- | --- |
-| Telegram Bot API | Full client (getMe, sendMessage, getUpdates long-poll, setWebhook/deleteWebhook/getWebhookInfo), 429 retry-after handling, webhook receiver with secret validation, chat selection, encrypted token storage | Live round-trip with a real bot | Requires a bot token from @BotFather and a host Telegram can reach (webhook) — or long-poll from a machine with outbound access. Steps: `docs/operations/TELEGRAM.md`. |
-| z-ai LLM + ASR | Live calls verified in sandbox | Behavior under provider rate limits at scale | Circuit breaker + fallbacks implemented; soak testing pending |
+| Integration | What is real | Remaining gap |
+| --- | --- | --- |
+| Telegram Bot API | Pairing via `getMe`, encrypted token storage, chat discovery/selection, webhook + long-poll, send executor | A real bot token and a reachable host were not available. Steps: `docs/operations/TELEGRAM.md`. |
+| z-ai LLM + ASR | Client, timeout, schema validation, budget, fallbacks | Provider credentials/rate-limit behavior not exercised in this sandbox. |
+| Even G2 hardware | Official SDK surface, packaging, state machine, gesture/PCM mapping | No physical device: gesture timing, display composition and mic behavior still need on-hardware verification. |
 
 ## Simulator (clearly labeled, never mixed with real data)
 
-- The Signal Simulator generates Telegram-shaped updates pushed through the exact production
-  pipeline. All artifacts are `channel=SIMULATOR` and the UI tags them "SIMULATED".
-- Outbound sends in simulator mode record the message locally with `simulated: true` — no fake
-  Telegram receipts are ever created.
-
-## Pending hardware verification (Even Realities G2)
-
-- `@mint-vendor/mvp` SDK is distributed via Even Realities' developer channel and was not
-  installable in this environment. `apps/g2-app/src/bridge/g2-bridge.ts` types the documented
-  surface and isolates every call.
-- Verified without hardware: state machine, gesture mapping, API payloads, voice pipeline,
-  rendering contract (via simulator).
-- Unverified until device access: SDK handshake, gesture timing on firmware, microphone PCM
-  buffer format, display-container rendering, `.ehpk` acceptance by the official toolchain
-  (`scripts/package-ehpk.sh` produces the archive; validation step is explicit).
+- The Signal Simulator pushes Telegram-shaped updates through the exact production pipeline.
+  All artifacts are `channel=SIMULATOR` and tagged "SIMULATED".
+- Simulator sends are recorded locally with `simulated: true`; no Telegram receipts are fabricated.
 
 ## Deliberate scope decisions
 
-- Single runnable Next.js process (modular monolith) with strict package boundaries — the seams
-  (bus, rate limiter, long-poll registry) are documented for Redis-backed multi-instance split.
-- SQLite in sandbox; PostgreSQL production schema shipped with identical constraints.
-- Demo session bootstrap (`POST /api/v1/auth/session`) stands in for org SSO in this environment;
-  device pairing is fully real.
+- Single runnable Next.js process (modular monolith). Bus, rate limiter and long-poll registry are
+  in-process; the Redis adapter is a documented target, not shipped.
+- SQLite is the runtime database (persistent volume in Docker). The previous PostgreSQL DDL path
+  was invalid for this Prisma client and has been removed rather than left misleading.
+- Demo session bootstrap is gated by `GLANCEWIRE_DEMO_MODE`; real identity-provider login is out
+  of scope for the hackathon build.

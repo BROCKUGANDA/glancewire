@@ -6,16 +6,16 @@ import { recordAudit } from '@/packages/telemetry/audit'
 /** GET /api/v1/signals/:id — full signal detail with evidence references. */
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
-  return withApi(req, { auth: 'required' }, async ({ auth, corr }) => {
+  return withApi(req, { auth: 'required', allow: ['OPERATOR', 'DEVICE'] }, async ({ auth, corr }) => {
     if (!auth) throw new GwError('UNAUTHORIZED', 'unreachable')
     const signal = await db.signal.findFirst({
       where: { id, tenantId: auth.tenantId },
       include: { evidence: { include: { message: true } }, conversation: true },
     })
     if (!signal) throw new GwError('NOT_FOUND', 'Signal not found')
-    if (signal.status === 'NEW') {
-      await db.signal.update({ where: { id: signal.id }, data: { status: 'SEEN' } })
-    }
+    const status = signal.status === 'NEW'
+      ? (await db.signal.update({ where: { id: signal.id }, data: { status: 'SEEN' } })).status
+      : signal.status
     return ok({
       signal: {
         id: signal.id, title: signal.title, explanation: signal.explanation,
@@ -23,7 +23,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
         importance: signal.importance, actionability: signal.actionability,
         confidence: signal.confidence, reason: signal.reason,
         suggestedAction: signal.suggestedAction, sourceChannel: signal.sourceChannel,
-        status: signal.status, generatedBy: signal.generatedBy,
+        status, generatedBy: signal.generatedBy,
         conversationId: signal.conversationId, createdAt: signal.createdAt.toISOString(),
         expiresAt: signal.expiresAt?.toISOString() ?? null,
       },

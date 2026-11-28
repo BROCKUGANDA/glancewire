@@ -1,0 +1,15 @@
+node_modules
+.next
+.git
+.gitnexus
+.tmp
+dist
+download
+apps/g2-app/node_modules
+apps/g2-app/dist
+db
+prisma/db
+*.log
+.env
+.env.*
+!.env.example

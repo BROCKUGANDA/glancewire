@@ -27,7 +27,7 @@ wearer confirms them."
 ## 1:20–2:05 — ACT (voice + guarded send)
 Action: voice bar: "What matters?" → spoken answer. Then "Draft a reply" → draft appears.
 Then in Reply Studio: approve → confirmation block with 15s countdown → "Confirm & send".
-Then on the G2 simulator: press → reply preview → press → confirm screen → press → "Sent ✓".
+Then on the G2 simulator: press → reply preview → press → confirm screen → press → "Sent OK".
 Narration: "Voice first, touch capable. Nothing sends without an explicit confirmation inside
 fifteen seconds — replay is refused, permissions are checked, everything is audited. In simulator
 mode the send is honestly labeled; with a live bot the exact same executor calls the Telegram Bot API."
@@ -49,3 +49,5 @@ built for Even Realities G2."
 - If mic capture is blocked in the preview iframe, use the typed command box — same intent engine.
 - Do not fabricate a "real" Telegram send in the video; show the diagnostics screen or the status
   matrix when discussing the live-bot path.
+- The `.ehpk` is real and packed with the official toolchain; say "packaged, hardware verification
+  pending" rather than implying it has run on a physical G2.

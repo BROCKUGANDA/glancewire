@@ -13,14 +13,20 @@ The client implements per-call timeouts, exponential backoff with jitter, `retry
 2. Server calls `getMe` **before** storing anything — invalid/revoked tokens never persist.
 3. Token is encrypted (AES-256-GCM envelope `v1:iv:tag:ct`); only `…last4` reaches the UI.
 4. Integration + permissions (`telegram:read_selected_chats`, `telegram:send_messages`,
-   `telegram:webhook`) and a consent record are created; the pairing is audited.
+   `telegram:webhook`) and a `telegram_ingestion` consent record are created; the pairing is audited.
+   Revoking that consent blocks new real ingestion until re-granted.
 
 ## Ingestion contract
 
-- **Explicit chat selection only.** Updates for chats not selected by the tenant are skipped with an
-  auditable reason — a bot cannot read arbitrary personal chats, and the UI never implies otherwise.
+- **Explicit chat selection only.** The first update from a chat stores metadata only
+  (chat id/title/type) and is skipped, which is what makes the selection UI reachable. Message
+  content is persisted only after the wearer selects the chat; other updates remain skipped with an
+  auditable reason.
 - Updates → `normalizeTelegramUpdate` (strict schema; malformed → typed error, acked 200 so Telegram
   does not hot-retry; service messages skipped) → `ingestMessage` pipeline (same as simulator).
+- Long-poll advances `telegramOffset` only after an update is durably handled. Malformed poison
+  updates are explicitly acknowledged; transient/DB failures leave the offset unchanged for redelivery.
+- Webhook bodies are capped by measured bytes, not only `Content-Length`.
 - Group/channel vs private chat type is carried through and shown in the UI.
 
 ## Delivery modes
@@ -47,7 +53,9 @@ labeled `simulated: true` — never presented as real deliveries.
 - Long-poll failures update health (DEGRADED → UNREACHABLE after 3 consecutive) and back off up to 30s.
 - Revoked tokens stop the poll loop, mark the integration DEGRADED, and appear in diagnostics.
 
-## Verification checklist (live bot)
+## Verification checklist (live bot — not executed in this environment)
+
+These boxes are intentionally unchecked: no real bot token/reachable host was available here.
 
 - [ ] Pair bot → toast "Paired bot @name — token verified via Telegram getMe"
 - [ ] Message the bot → chat appears in Chat Selection → select it

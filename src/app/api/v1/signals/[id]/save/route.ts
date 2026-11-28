@@ -6,7 +6,7 @@ import { recordAudit } from '@/packages/telemetry/audit'
 /** POST /api/v1/signals/:id/save */
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
-  return withApi(req, { auth: 'required', maxBytes: 1_024 }, async ({ auth, corr }) => {
+  return withApi(req, { auth: 'required', allow: ['OPERATOR', 'DEVICE'], maxBytes: 1_024 }, async ({ auth, corr }) => {
     if (!auth) throw new GwError('UNAUTHORIZED', 'unreachable')
     const existing = await db.signal.findFirst({ where: { id, tenantId: auth.tenantId } })
     if (!existing) throw new GwError('NOT_FOUND', 'Signal not found')

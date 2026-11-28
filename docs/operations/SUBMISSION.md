@@ -1,22 +1,35 @@
-# Submission Notes
+# DoraHacks Submission Notes
 
-## Public repository
+Hackathon: **Heads Up: Even Realities Hackathon by TVM Ventures & Daos Hub**
+Track: **01 · Messaging & News** — special prize target: **Best Telegram integration**
 
-The complete source tree is committed locally (single tagged commit, secrets excluded) and ships as
-`glancewire-v1.0.0.zip` / `.tar.gz`. To publish:
+## Required by DoraHacks
+
+| Requirement | Status | Location |
+| --- | --- | --- |
+| Public GitHub repository + setup README | Ready to publish from this tree | `README.md`, `docs/operations/SETUP.md` |
+| Demo video, ≤3 minutes, simulator or G2 | Script ready; recording is the remaining external step | `docs/product/DEMO-SCRIPT.md` |
+| Short description: problem, audience, how it works, track | Ready | `docs/product/PRODUCT.md` + README §1 |
+| Up to 5 API feature requests | Ready (5) | `docs/product/API-REQUESTS.md` |
+| Optional packaged `.ehpk` | Built with official SDK 0.0.16 | `dist/glancewire-g2-1.0.0.ehpk` |
+
+Judging weights: usefulness on G2 30%, read-and-write 25%, technical execution 20%, UX for
+display/voice 15%, business potential and safety 10%. The build speaks to each: one prioritized
+signal, voice/touch reply with confirmation, real Telegram pipeline, a hardware-shaped Even Hub
+app, and explicit consent/audit controls.
+
+## Repository publication
+
+The current tree is ready for `main`. Publish with:
 
 ```bash
-unzip glancewire-v1.0.0.zip && cd glancewire
-git init -b main && git add -A
-git -c user.name="AI Azimara" -c user.email="dev@azimara.dev" commit -m "GLANCEWIRE v1.0.0"
-git remote add origin git@github.com:<org-or-user>/glancewire.git
-git push -u origin main          # then tag v1.0.0 and attach the archive to the release
+git remote add origin git@github.com:BROCKUGANDA/glancewire.git
+git push -u origin main
 ```
 
-Secrets audit (verified before archiving): `.env` is git-ignored and absent from the archive;
-`.env.example` contains placeholders only; bot tokens exist only as AES-GCM ciphertext inside the
-local SQLite database (excluded). CI (`.github/workflows/ci.yml`) runs lint, typecheck, unit +
-integration tests and the G2 app typecheck on every push.
+The repository is public and MIT-licensed. `.env` is ignored; `.env.example` contains placeholders
+only. Bot tokens exist only as AES-256-GCM ciphertext inside the local SQLite database, which is
+ignored. No API keys are bundled into the `.ehpk`.
 
 ## Deliverable index
 
@@ -33,13 +46,21 @@ integration tests and the G2 app typecheck on every push.
 | 9 | Security documentation | `SECURITY.md` + `docs/security/THREAT-MODEL.md` |
 | 10 | Test report (real output) | `docs/testing/TEST-REPORT.md` |
 | 11 | Demo script | `docs/product/DEMO-SCRIPT.md` |
-| 12 | Demo video (≤3 min) | recorded per script; do not exceed 3:00 |
-| 13 | Packaged .ehpk | `bash scripts/package-ehpk.sh` → validate with the official Even Hub toolchain |
-| 14 | API feature requests (≤5) | `docs/product/API-REQUESTS.md` |
-| 15 | Honest implementation limitations | `docs/architecture/STATUS.md` + in-app Help & Diagnostics matrix |
+| 12 | Demo video (≤3 min) | external recording step |
+| 13 | Packaged .ehpk | `dist/glancewire-g2-1.0.0.ehpk` |
+| 14 | API feature requests (5) | `docs/product/API-REQUESTS.md` |
+| 15 | Honest limitations | `docs/architecture/STATUS.md` + in-app Help |
+
+## Verified before submission
+
+- `bun run typecheck` — clean
+- `bun run test` — 89 passed
+- `bun run build` — Next.js standalone production build
+- `bash scripts/package-ehpk.sh` — official `evenhub pack`, SDK 0.0.16
+- Live production-server API checks: CORS, ingestion, draft → approve → confirm → send, device-scope
+  denials, consent gates, retention/full wipe (see `docs/testing/TEST-REPORT.md`)
 
 ## Provenance statement
 
-All first-party code in this repository was produced during the hackathon. Third-party open-source
-work is consumed as declared dependencies (see README §7) and is not embedded as project code. The
-Even Realities MVP SDK is referenced by its documented surface only and is not vendored.
+All first-party code was produced during the hackathon. Third-party open-source work is consumed
+as declared dependencies (README §7); the Even Hub SDK is an npm dependency, not copied vendor code.

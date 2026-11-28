@@ -6,7 +6,7 @@ import { db } from '@/lib/db'
 
 /** POST /api/v1/replies/draft — EPIC 04 (AI, schema-validated, fallback composer). */
 export async function POST(req: NextRequest) {
-  return withApi(req, { auth: 'required', rateLimit: { key: 'replies-draft', limit: 40, windowMs: 60_000 }, maxBytes: 4_096 }, async ({ auth, corr }) => {
+  return withApi(req, { auth: 'required', allow: ['OPERATOR', 'DEVICE'], rateLimit: { key: 'replies-draft', limit: 40, windowMs: 60_000 }, maxBytes: 4_096 }, async ({ auth, corr }) => {
     if (!auth) throw new GwError('UNAUTHORIZED', 'unreachable')
     const body = await parseJsonBody(req, draftReplyRequestSchema)
     // Tenant boundary: conversation must belong to the caller's tenant.

@@ -15,6 +15,7 @@ import { recordAudit } from '@/packages/telemetry/audit'
 import { createAction, executeConfirmedAction, confirmAction } from '@/packages/security/action-guard'
 import { GwErrorCode } from '@/packages/security/types'
 import { draftReply, summarizeThread, composeDailyBrief } from '@/packages/ai-engine/tasks'
+import { isConsentGranted } from '@/lib/consent'
 import { parseIntent, type ParsedIntent } from './intents'
 
 const log = logger('voice')
@@ -27,7 +28,14 @@ export interface TranscribeResult {
   durationMs: number
 }
 
-export const transcribe = async (tenantId: string, audioBase64: string): Promise<TranscribeResult> => {
+export const transcribe = async (tenantId: string, userId: string, audioBase64: string): Promise<TranscribeResult> => {
+  if (!(await isConsentGranted(tenantId, userId, 'voice_processing'))) {
+    throw Object.assign(new Error('Voice processing consent is revoked — type your command instead'), { code: GwErrorCode.FORBIDDEN })
+  }
+  const profile = await db.focusProfile.findFirst({ where: { tenantId, userId, active: true } })
+  if (profile && !profile.voiceEnabled) {
+    throw Object.assign(new Error('Voice is disabled by the active focus profile'), { code: GwErrorCode.FORBIDDEN })
+  }
   const startedAt = Date.now()
   const bytes = Math.floor(audioBase64.length * 0.75)
   if (bytes > env.voiceMaxBytes) {
@@ -91,6 +99,9 @@ export const executeVoiceCommand = async (
   ctx: VoiceContext,
   source: 'asr' | 'text' = 'text',
 ): Promise<VoiceExecutionResult> => {
+  if (source === 'asr' && !(await isConsentGranted(tenantId, userId, 'voice_processing'))) {
+    throw Object.assign(new Error('Voice processing consent is revoked — type your command instead'), { code: GwErrorCode.FORBIDDEN })
+  }
   const parsed: ParsedIntent = parseIntent(transcript)
   await recordAudit({
     tenantId, actor: `user:${userId}`, actorKind: 'user', action: 'voice.command',
@@ -184,10 +195,13 @@ export const executeVoiceCommand = async (
       return { intent: parsed.intent, spoken: 'Saved. Find it in your inbox under Saved.', g2State: 'signalDetail' }
     }
     case 'remind_later': {
+      if (!ctx.signalId) return { intent: parsed.intent, spoken: 'Open a signal first, then say "remind me later".' }
       const when = /tomorrow/.test(transcript) ? 'tomorrow' : /hour/.test(transcript) ? 'in an hour' : 'later today'
-      if (ctx.signalId) {
-        await db.signal.updateMany({ where: { id: ctx.signalId, tenantId }, data: { expiresAt: new Date(Date.now() + (/tomorrow/.test(transcript) ? 24 : 2) * 3_600_000), status: 'SEEN' } })
-      }
+      const updated = await db.signal.updateMany({
+        where: { id: ctx.signalId, tenantId },
+        data: { expiresAt: new Date(Date.now() + (/tomorrow/.test(transcript) ? 24 : 2) * 3_600_000), status: 'SEEN' },
+      })
+      if (updated.count === 0) return { intent: parsed.intent, spoken: 'That signal no longer exists.' }
       return { intent: parsed.intent, spoken: `Reminder set for ${when}. The signal returns to the top of your feed.`, g2State: 'signalDetail' }
     }
     case 'mark_important': {

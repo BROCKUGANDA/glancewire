@@ -21,7 +21,8 @@ interface VoiceState {
 
 export const useVoice = () => {
   const [state, setState] = useState<VoiceState>({ phase: 'idle', transcript: null, spoken: null, error: null })
-  const ctxRef = useRef<{ stream: MediaStream | null; audioCtx: AudioContext | null; processor: ScriptProcessorNode | null; chunks: Float32Array[] }>({ stream: null, audioCtx: null, processor: null, chunks: [] })
+  const ctxRef = useRef<{ stream: MediaStream | null; audioCtx: AudioContext | null; processor: ScriptProcessorNode | null; chunks: Float32Array[]; sampleRate: number }>({ stream: null, audioCtx: null, processor: null, chunks: [], sampleRate: 16_000 })
+  const timeoutRef = useRef<number | null>(null)
   const wearer = useWearer()
 
   const encodeWav = (samples: Float32Array[], sampleRate: number): ArrayBuffer => {
@@ -44,13 +45,13 @@ export const useVoice = () => {
     return buffer
   }
 
-  const stopCapture = useCallback((): Float32Array[] => {
-    const { stream, audioCtx, processor, chunks } = ctxRef.current
+  const stopCapture = useCallback((): { chunks: Float32Array[]; sampleRate: number } => {
+    const { stream, audioCtx, processor, chunks, sampleRate } = ctxRef.current
     processor?.disconnect()
     stream?.getTracks().forEach((t) => t.stop())
     void audioCtx?.close()
-    ctxRef.current = { stream: null, audioCtx: null, processor: null, chunks: [] }
-    return chunks
+    ctxRef.current = { stream: null, audioCtx: null, processor: null, chunks: [], sampleRate: 16_000 }
+    return { chunks, sampleRate }
   }, [])
 
   const toBase64 = (buf: ArrayBuffer): string => {
@@ -83,11 +84,12 @@ export const useVoice = () => {
   }, [wearer])
 
   const startListening = useCallback(async (maxMs = 6000): Promise<void> => {
+    if (ctxRef.current.stream) return
     setState({ phase: 'listening', transcript: null, spoken: null, error: null })
     ctxRef.current.chunks = []
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true } })
-      const audioCtx = new AudioContext({ sampleRate: 16000 })
+      const audioCtx = new AudioContext()
       const source = audioCtx.createMediaStreamSource(stream)
       const processor = audioCtx.createScriptProcessor(4096, 1, 1)
       processor.onaudioprocess = (e) => {
@@ -95,15 +97,16 @@ export const useVoice = () => {
       }
       source.connect(processor)
       processor.connect(audioCtx.destination)
-      ctxRef.current = { stream, audioCtx, processor, chunks: [] }
+      ctxRef.current = { stream, audioCtx, processor, chunks: [], sampleRate: audioCtx.sampleRate }
       // Hard cap: the microphone is never left active indefinitely.
-      setTimeout(async () => {
+      timeoutRef.current = window.setTimeout(async () => {
+        timeoutRef.current = null
         const captured = stopCapture()
-        if (captured.length === 0) {
+        if (captured.chunks.length === 0) {
           setState((s) => s.phase === 'listening' ? { ...s, phase: 'idle', error: null } : s)
           return
         }
-        const wav = encodeWav(captured, 16000)
+        const wav = encodeWav(captured.chunks, captured.sampleRate)
         if (wav.byteLength < 2000) {
           setState((s) => ({ ...s, phase: 'idle', error: 'Heard nothing long enough to transcribe — use the text box.' }))
           return
@@ -122,6 +125,10 @@ export const useVoice = () => {
   }, [executeTranscript, stopCapture])
 
   const cancel = useCallback(() => {
+    if (timeoutRef.current) {
+      clearTimeout(timeoutRef.current)
+      timeoutRef.current = null
+    }
     stopCapture()
     setState({ phase: 'idle', transcript: null, spoken: null, error: null })
   }, [stopCapture])

@@ -32,7 +32,7 @@ actionable stream optimized for wearable interaction — built by **AI Azimara**
 | Telegram Bot API: pairing (getMe-verified), webhooks w/ secret, long-poll, chat selection, approved sending | `src/packages/telegram-adapter` | Real integration; live delivery needs a bot token + reachable host (see honesty matrix) |
 | Action Guard: authorization → confirmation (15s TTL) → execution → audit; idempotent, replay-refusing | `src/packages/security/action-guard.ts` | Real — covered by tests |
 | Focus profiles (6) gating delivery: sources, thresholds, quiet hours, permissions, voice | `src/lib/bootstrap.ts` + profiles API | Real |
-| G2 client: startup → signals → detail → summary → reply → confirm → success/failure/offline | `apps/g2-app` + `src/packages/domain/g2-state-machine.ts` | Real logic, verified in simulator; hardware SDK path pending device access |
+| G2 client: startup → signals → detail → summary → reply → confirm → success/failure/offline | `apps/g2-app` + `src/packages/domain/g2-state-machine.ts` | Official `@evenrealities/even_hub_sdk` 0.0.16; Vite build + `.ehpk` packed; hardware gesture/mic timing still unverified without a device |
 | Daily brief, audit history, privacy center (consent/export/deletion) | `src/packages/ai-engine/tasks.ts`, privacy APIs | Real |
 
 The **honest implementation-status matrix** with precise verification notes is in the app
@@ -46,7 +46,7 @@ under *Help & Diagnostics* and in [`docs/architecture/STATUS.md`](docs/architect
 ┌────────────────────────────┐        ┌──────────────────────────────────┐
 │  Even Realities G2         │  HTTPS │  GLANCEWIRE Backend (Next.js)    │
 │  apps/g2-app               │◄──────►│  ┌────────────────────────────┐  │
-│  · MVP display-container   │  bearer│  │ /api/v1 (33 endpoints)     │  │
+│  · Even Hub app (SDK)      │  bearer│  │ /api/v1 (40+ endpoints)    │  │
 │  · shared state machine ───┼──sync──┼──┤ auth · signals · conversa- │  │
 │  · gestures + voice PCM    │        │  │ tions · replies · actions  │  │
 └────────────────────────────┘        │  │ voice · integrations · …   │  │
@@ -66,7 +66,7 @@ module boundaries below are enforced by import discipline and documented in `doc
 
 ```
 glancewire/
-├── apps/g2-app/                 # G2 client source (bridge, host glue, mvp.json, .ehpk packaging)
+├── apps/g2-app/                 # G2 Even Hub app (official SDK, app.json, Vite build, setup.html)
 ├── src/app/page.tsx             # Companion SPA (single route, 12 sections)
 ├── src/app/api/v1/…             # REST API (typed handlers, uniform envelope)
 ├── src/packages/
@@ -79,10 +79,10 @@ glancewire/
 │   ├── security/                # EPIC 10: Action Guard, permission assertions
 │   ├── telemetry/               # audit log (redacted)
 │   └── ui-system/               # SIGNAL ATLAS tokens (see src/app/globals.css)
-├── infrastructure/              # docker, postgres production schema, redis/monitoring notes
+├── infrastructure/              # docker (SQLite volume), deployment/redis/monitoring notes
 ├── docs/                        # architecture, api, security, product, testing, operations
 ├── scripts/                     # package-ehpk.sh, telegram setup helper
-├── tests/                       # vitest suites (86 tests)
+├── tests/                       # vitest suites (89 tests)
 └── .github/workflows/           # CI (lint, typecheck, tests)
 ```
 
@@ -106,7 +106,7 @@ cp .env.example .env      # DATABASE_URL is prewired for the sandbox SQLite layo
 bun run db:push
 bun run dev               # companion on http://localhost:3000
 
-# 4. Tests (86 — see docs/testing/TEST-REPORT.md for real output)
+# 4. Tests (89 — see docs/testing/TEST-REPORT.md for real output)
 bun run test
 
 # 5. Lint + typecheck
@@ -131,6 +131,27 @@ scripts/telegram-setup.sh https://your-host.example   # registers webhook with a
 ```
 
 Only chats you explicitly select are ever ingested. A bot cannot read arbitrary personal chats.
+Chat discovery stores metadata only (id/title/type); message content is persisted only after opt-in.
+
+### Running the G2 app
+
+```bash
+cd apps/g2-app
+npm install
+npm run dev                 # Vite dev server
+npx evenhub-simulator http://localhost:5173
+```
+
+Package the official Even Hub build:
+
+```bash
+bash scripts/package-ehpk.sh   # → dist/glancewire-g2-1.0.0.ehpk
+```
+
+Pairing without a keyboard: companion → **Device Management** → issue code → open
+`setup.html` on the phone (or launch with `?apiBase=…&pairCode=…`) → the app stores the
+30-day device token in `localStorage`. The manifest whitelists the backend origin for
+`fetch()`; set `GLANCEWIRE_ALLOWED_ORIGINS` to that origin in production.
 
 ---
 
@@ -163,9 +184,14 @@ no gradients; the simulator mirrors that exactly. Reduced-motion preferences are
   confirmation with 15s TTL for side effects, idempotency keys, replay refusal.
 - Webhook authentication via per-connection secret (constant-time compare), payload caps,
   SSRF-guarded outbound calls (HTTPS, telegram.org only), rate limits, redacted logs and audit trail.
-- Credentials: bot tokens AES-256-GCM encrypted at rest; only fingerprints reach the UI.
-- Privacy: no raw audio storage (hard default), tenant-scoped queries, consent registry,
-  export + deletion workflows.
+- Credentials: bot tokens AES-256-GCM encrypted at rest; only fingerprints reach the UI. The
+  sandbox secret fallback is refused in production (`GLANCEWIRE_APP_SECRET` is mandatory).
+- Device sessions are least-privilege: the G2 token can read its feed, thread content, drafts,
+  voice and actions — never settings, profiles, integrations, export or deletion.
+- Cross-origin API access for the Even Hub WebView is handled by a CORS proxy with an optional
+  origin allowlist; CORS is not treated as authorization.
+- Privacy: no raw audio storage (hard default), tenant-scoped queries, consent registry with
+  real GET state, export + FK-safe deletion workflows.
 
 ---
 
@@ -183,7 +209,7 @@ no gradients; the simulator mirrors that exactly. Reduced-motion preferences are
 | Security documentation | `SECURITY.md` + `docs/security/THREAT-MODEL.md` |
 | Test report (real output) | `docs/testing/TEST-REPORT.md` |
 | Demo script (≤3 min video) | `docs/product/DEMO-SCRIPT.md` |
-| Packaged .ehpk | `scripts/package-ehpk.sh` (validate with official Even Hub toolchain) |
+| Packaged .ehpk | `dist/glancewire-g2-1.0.0.ehpk` via `scripts/package-ehpk.sh` (official SDK 0.0.16) |
 | Prioritized API feature requests | `docs/product/API-REQUESTS.md` |
 | Honest limitations | `docs/architecture/STATUS.md` |
 
@@ -194,8 +220,9 @@ no gradients; the simulator mirrors that exactly. Reduced-motion preferences are
 Code in this repository was written for the hackathon by AI Azimara. Pre-existing open-source
 infrastructure used via dependencies (not project code): Next.js 16, React 19, Tailwind CSS 4,
 shadcn/ui (Radix primitives), Prisma, TanStack Query, Zustand, zod, framer-motion, sonner,
-lucide-react, z-ai-web-dev-sdk, vitest. The Even Realities MVP SDK is referenced via its
-documented surface in `apps/g2-app/src/bridge/g2-bridge.ts` and is **not bundled** in this repo.
+lucide-react, z-ai-web-dev-sdk, vitest. The G2 client uses the official
+`@evenrealities/even_hub_sdk` 0.0.16 package and the official Even Hub packer; no vendor SDK
+code is copied into this repository.
 
 ## License
 

@@ -6,7 +6,8 @@ import { withApi, ok, GwError } from '@/lib/http'
 export async function GET(req: NextRequest) {
   return withApi(req, { auth: 'required', rateLimit: { key: 'audit-list', limit: 90, windowMs: 60_000 } }, async ({ auth, corr }) => {
     if (!auth) throw new GwError('UNAUTHORIZED', 'unreachable')
-    const limit = Math.min(200, Math.max(1, Number(new URL(req.url).searchParams.get('limit') ?? 80)))
+    const requested = Number(new URL(req.url).searchParams.get('limit') ?? 80)
+    const limit = Number.isFinite(requested) ? Math.min(200, Math.max(1, requested)) : 80
     const events = await db.auditEvent.findMany({
       where: { tenantId: auth.tenantId },
       orderBy: { createdAt: 'desc' },
@@ -16,7 +17,14 @@ export async function GET(req: NextRequest) {
       events: events.map((e) => ({
         id: e.id, actor: e.actor, actorKind: e.actorKind, action: e.action,
         targetType: e.targetType, targetId: e.targetId, summary: e.summary,
-        detail: e.detailJson ? JSON.parse(e.detailJson) : null,
+        detail: (() => {
+          if (!e.detailJson) return null
+          try {
+            return JSON.parse(e.detailJson) as Record<string, unknown>
+          } catch {
+            return { malformed: true }
+          }
+        })(),
         correlationId: e.correlationId, createdAt: e.createdAt.toISOString(),
       })),
     }, corr)

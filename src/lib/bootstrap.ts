@@ -107,8 +107,9 @@ export const bootstrap = async (): Promise<{ tenantId: string; userId: string }>
     deviceId = created.id
   }
 
-  // Consent baseline.
-  const consents = await db.consentRecord.findMany({ where: { userId: user.id, revokedAt: null } })
+  // Consent baseline is seeded once. A revoked subject must stay revoked when the
+  // demo session endpoint re-bootstraps on the next page load.
+  const consents = await db.consentRecord.findMany({ where: { userId: user.id } })
   const have = new Set(consents.map((c) => c.subject))
   for (const subject of ['ai_processing', 'voice_processing', 'outbound_messaging']) {
     if (!have.has(subject)) {

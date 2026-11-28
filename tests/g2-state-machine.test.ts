@@ -76,11 +76,20 @@ describe('reducer — navigation', () => {
 })
 
 describe('reducer — reply and confirmation', () => {
-  it('draft ready → reply preview → single press arms confirmation', () => {
+  it('draft ready → reply preview → approved action → single press arms confirmation', () => {
     let c = initialG2Context()
     c = reduceG2(c, feed([signal('a', 80)]))
     c = reduceG2(c, { kind: 'draft_ready', draft: { replyDraftId: 'd1', body: 'Hello!', destination: 'telegram:123' } })
     expect(c.state).toBe('replyPreview')
+    // A draft alone cannot be confirmed; approval must create an action request.
+    c = reduceG2(c, { kind: 'gesture', gesture: 'single_press' })
+    expect(c.state).toBe('replyPreview')
+    expect(c.toast?.kind).toBe('info')
+    c = reduceG2(c, { kind: 'action_requested', actionId: 'a1', destination: 'telegram:123', snippet: 'Hello!', expiresAt: Date.now() + 15_000 })
+    c = reduceG2(c, { kind: 'gesture', gesture: 'swipe_up' })
+    c = reduceG2(c, { kind: 'draft_ready', draft: { replyDraftId: 'd1', body: 'Hello!', destination: 'telegram:123' } })
+    expect(c.pendingAction).toBeNull()
+    c = reduceG2(c, { kind: 'action_requested', actionId: 'a1', destination: 'telegram:123', snippet: 'Hello!', expiresAt: Date.now() + 15_000 })
     c = reduceG2(c, { kind: 'gesture', gesture: 'single_press' })
     expect(c.state).toBe('actionConfirm')
     expect(c.pendingAction?.destination).toBe('telegram:123')

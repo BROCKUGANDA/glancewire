@@ -100,7 +100,7 @@ export function ReplyStudio() {
     onSuccess: (a) => {
       toast.success(a.replayed ? 'Confirmation request already existed — confirm or cancel it' : 'Approved — awaiting your confirmation to send')
       void qc.invalidateQueries({ queryKey: ['actions'] })
-      setConfirmCountdown(15)
+      setConfirmCountdown(Math.max(0, Math.ceil((new Date(a.expiresAt).getTime() - Date.now()) / 1000)))
     },
     onError: (e) => toast.error(e.message),
   })

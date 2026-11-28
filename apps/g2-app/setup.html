@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>GlanceWire setup</title>
+    <style>
+      :root { color-scheme: dark; }
+      body { margin: 0; background: #07110e; color: #f1f5f1; font: 16px/1.5 system-ui, sans-serif; }
+      main { max-width: 520px; margin: 0 auto; padding: 32px 20px; }
+      h1 { font-size: 22px; letter-spacing: .14em; }
+      label { display: block; margin-top: 18px; font-size: 13px; color: #83e5b4; }
+      input { width: 100%; box-sizing: border-box; margin-top: 6px; padding: 12px; border: 1px solid #2c4a3d; border-radius: 8px; background: #10231b; color: inherit; font: inherit; }
+      button { margin-top: 20px; padding: 12px 18px; border: 1px solid #83e5b4; border-radius: 8px; background: #83e5b4; color: #07110e; font-weight: 700; }
+      p { color: #a9bdb2; font-size: 14px; }
+      #status { margin-top: 16px; color: #e5c878; white-space: pre-wrap; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>GLANCEWIRE SETUP</h1>
+      <p>Open this page on the phone that runs the Even Realities App. Enter the API base and the 6-digit code shown in the companion under Device Management.</p>
+      <form id="pair-form">
+        <label for="apiBase">API base URL</label>
+        <input id="apiBase" name="apiBase" type="url" placeholder="https://glancewire.example.com" required />
+        <label for="code">Pairing code</label>
+        <input id="code" name="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="123456" required />
+        <button type="submit">Pair glasses</button>
+      </form>
+      <p id="status" role="status"></p>
+    </main>
+    <script>
+      const form = document.getElementById('pair-form')
+      const status = document.getElementById('status')
+      const saved = localStorage.getItem('gw.g2.apiBase')
+      if (saved) document.getElementById('apiBase').value = saved
+
+      form.addEventListener('submit', async (event) => {
+        event.preventDefault()
+        const apiBase = document.getElementById('apiBase').value.replace(/\/$/, '')
+        const pairingCode = document.getElementById('code').value
+        status.textContent = 'Pairing...'
+        try {
+          const response = await fetch(apiBase + '/api/v1/auth/pair', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ pairingCode, deviceName: 'Even Realities G2' }),
+          })
+          const json = await response.json()
+          if (!response.ok || !json.ok || !json.data.paired) {
+            throw new Error(json?.error?.message || json?.data?.reason || 'Pairing rejected')
+          }
+          localStorage.setItem('gw.g2.apiBase', apiBase)
+          localStorage.setItem('gw.g2.token', json.data.token)
+          localStorage.setItem('gw.g2.expiresAt', json.data.expiresAt)
+          status.textContent = 'Paired. Return to the glasses and reopen GlanceWire.'
+        } catch (error) {
+          status.textContent = String(error && error.message ? error.message : error)
+        }
+      })
+    </script>
+  </body>
+</html>

@@ -87,7 +87,8 @@ describe('deadline phrase parsing', () => {
     expect(parseDeadlinePhrase('by tomorrow', now)?.getDate()).toBe(11)
     expect(parseDeadlinePhrase('by Friday', now)?.getDay()).toBe(5)
     expect(parseDeadlinePhrase('within 2 hours', now)?.getUTCHours()).toBe(12)
-    expect(parseDeadlinePhrase('by 4pm', now)?.getUTCHours()).toBe(16)
+    // Clock phrases are interpreted in the runtime's local timezone.
+    expect(parseDeadlinePhrase('by 4pm', now)?.getHours()).toBe(16)
   })
 
   it('returns null for unparseable phrases (honest partial credit upstream)', () => {

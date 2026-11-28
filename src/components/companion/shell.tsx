@@ -6,6 +6,7 @@
  * horizontal rail on mobile. Keyboard navigable, screen-reader labeled.
  */
 import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { toast } from 'sonner'
 import { api } from './api-client'
 import { useWearer } from './wearer-store'
 import { cn } from '@/lib/utils'
@@ -56,10 +57,14 @@ export function Shell(props: {
   const { activeSignalId } = useWearer()
 
   const activateProfile = async (key: string) => {
-    await api.patch('/api/v1/profiles', { key, activate: true })
-    void qc.invalidateQueries({ queryKey: ['g2-feed'] })
-    void qc.invalidateQueries({ queryKey: ['profiles'] })
-    void qc.invalidateQueries({ queryKey: ['overview'] })
+    try {
+      await api.patch('/api/v1/profiles', { key, activate: true })
+      void qc.invalidateQueries({ queryKey: ['g2-feed'] })
+      void qc.invalidateQueries({ queryKey: ['profiles'] })
+      void qc.invalidateQueries({ queryKey: ['overview'] })
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Profile switch failed')
+    }
   }
 
   const activeProfile = feed?.focusProfile ?? '—'

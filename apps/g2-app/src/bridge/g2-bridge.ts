@@ -1,405 +1,508 @@
 /**
- * GLANCEWIRE G2 — device bridge (hardware integration boundary).
+ * GlanceWire G2 bridge — the only module that talks to the Even Hub SDK.
  *
- * This module is the ONLY place allowed to touch the Even Realities MVP SDK
- * (`@mint-vendor/mvp`). Every SDK call is isolated here so:
- *   1. the rest of the app is testable without hardware,
- *   2. the exact SDK surface is auditable in one file,
- *   3. API differences across firmware revisions are contained.
- *
- * HARDWARE VERIFICATION STATUS (honest record):
- *   - The MVP SDK is distributed through Even Realities' developer channel and is not
- *     installable in this build sandbox. All SDK calls below follow the documented
- *     MVP display-container surface (init, registerMedia, fitText, touch events,
- *     microphone PCM capture) and are typed locally in `MvpSdk` below.
- *   - Before device release: install the real SDK, compile, run in the Even Hub
- *     simulator, then verify gesture timing and microphone buffer format on hardware.
- *   - The web simulator in the companion app runs the SAME state machine against a
- *     browser implementation of this interface, so interaction logic is verified even
- *     while the hardware path remains unverified.
+ * Display: one full-canvas text container (576x288) driven by the shared reducer
+ * in src/packages/domain/g2-state-machine.ts.
+ * Input: text-container clicks + sysEvent long-press pairs.
+ * Voice: G2 microphone PCM (16 kHz, S16LE, mono) → WAV → backend ASR.
+ * Network: bearer-token API calls; the manifest whitelists the backend origin.
  */
-import { reduceG2, renderG2Frame, initialG2Context, G2_DISPLAY, type G2Context, type G2Event, type G2Frame, type G2GestureType, type G2StateName } from '../../../src/packages/domain/g2-state-machine'
+import {
+  AudioInputSource,
+  CreateStartUpPageContainer,
+  OsEventTypeList,
+  TextContainerProperty,
+  TextContainerUpgrade,
+  type EvenAppBridge,
+  type EvenHubEvent,
+} from '@evenrealities/even_hub_sdk'
+import {
+  initialG2Context,
+  reduceG2,
+  renderG2Frame,
+  type G2Context,
+  type G2Event,
+  type G2GestureType,
+  type G2SignalItem,
+} from '../../../../src/packages/domain/g2-state-machine'
+import type { HostConfig } from '../config'
+import { clearHostConfig } from '../config'
 
-/** Locally-typed subset of the MVP SDK actually used. No `any` escape hatches. */
-interface MvpSdk {
-  init(containerId: string, opts?: { width?: number; height?: number }): void
-  registerMedia?(containerId: string, html: string): void
-  fitText?(el: HTMLElement, maxLines?: number): void
-  onTouch?(handler: (e: MvpTouchEvent) => void): void
-  onGesture?(handler: (g: { type: G2GestureType }) => void): void
-  mic?: {
-    start(cb: (chunk: ArrayBuffer) => void, format: { sampleRate: number; channels: number; bitsPerSample: number }): void
-    stop(): void
-  }
+const CONTAINER_ID = 1
+const CONTAINER_NAME = 'glancewire'
+const MAX_VOICE_MS = 8_000
+
+interface FeedPayload {
+  signals: G2SignalItem[]
+  focusProfile: string
+  voiceEnabled: boolean
 }
 
-interface MvpTouchEvent {
-  type: string
-  x?: number
-  y?: number
-  durationMs?: number
+interface DraftPayload {
+  draftId: string
+  body: string
+  generatedBy: string
 }
 
-/** Gesture contract (spec §9): map raw touch events → canonical gestures. */
-const mapTouchToGesture = (e: MvpTouchEvent): G2GestureType | null => {
-  switch (e.type) {
-    case 'click': return 'single_press'
-    case 'doubleClick': return 'double_press'
-    case 'swipeUp': return 'swipe_up'
-    case 'swipeDown': return 'swipe_down'
-    case 'longPress': return 'long_press'
-    case 'longPressEnd': return 'long_press_release'
-    default: return null
-  }
+interface ApprovePayload {
+  actionId: string
+  status: string
+  expiresAt: string
+  destination: string
+  snippet: string
+  replayed?: boolean
 }
 
-export interface G2Bridge {
-  render(frame: G2Frame): void
-  dispatch(event: G2Event): void
-  getContext(): G2Context
-  startVoiceCapture(onChunk: (b64: string) => void): boolean
-  stopVoiceCapture(): void
-  dispose(): void
+interface VoicePayload {
+  spoken: string
+  intent: string
+  requiresConfirmation?: { actionId: string; destination: string; snippet: string; expiresAt: string }
 }
 
-export interface BridgeHost {
-  /** Backend base URL reachable from the glasses' network stack. */
-  apiBase: string
-  /** Bearer token from pairing (POST /api/v1/auth/pair). */
-  token: string
-  /** Poll interval for the signal feed, ms. */
-  pollMs?: number
-}
-
-const ESC = (s: string): string =>
-  s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-
-/** Monochrome frame renderer — G2 hardware is monochrome; no color reaches the device. */
-const frameToHtml = (frame: G2Frame): string => {
-  const sizeClass: Record<G2Frame['lines'][number]['size'], string> = {
-    xl: 'font-size:64px;font-weight:700;line-height:1.1;',
-    lg: 'font-size:44px;font-weight:600;line-height:1.15;',
-    md: 'font-size:30px;font-weight:400;line-height:1.25;',
-    sm: 'font-size:22px;font-weight:300;opacity:0.75;',
-  }
-  const lines = frame.lines
-    .map((l) => `<div style="${sizeClass[l.size]}${l.emphasis ? 'font-weight:700;' : ''}">${ESC(l.text)}</div>`)
-    .join('')
-  const footer = `<div style="position:absolute;bottom:8px;left:24px;right:24px;display:flex;justify-content:space-between;font-size:18px;opacity:0.6;"><span>${ESC(frame.footer)}</span><span>GLANCEWIRE</span></div>`
-  return `<div style="width:${G2_DISPLAY.width}px;height:${G2_DISPLAY.height}px;padding:24px;background:#000;color:#fff;font-family:'Inter','Noto Sans',sans-serif;position:relative;box-sizing:border-box;">${lines}${footer}</div>`
-}
-
-export class EvenHubBridge implements G2Bridge {
-  private ctx: G2Context
-  private sdk: MvpSdk | null = null
-  private containerId: string
-  private pollTimer: ReturnType<typeof setInterval> | null = null
-  private confirmTimer: ReturnType<typeof setInterval> | null = null
-  private disposed = false
-
-  constructor(private host: BridgeHost, private log: (msg: string, meta?: Record<string, unknown>) => void = () => undefined) {
-    this.ctx = initialG2Context()
-    this.containerId = 'glancewire-container'
-  }
-
-  /** Boot: init SDK, render startup, begin feed polling. Called once on app start. */
-  async init(): Promise<void> {
-    // Isolated SDK import: the real device build resolves '@mint-vendor/mvp'.
-    try {
-      const mod = await import('@mint-vendor/mvp')
-      this.sdk = (mod.MVP ?? mod.default) as MvpSdk
-    } catch (err) {
-      this.log('MVP SDK unavailable — running in container fallback mode', { err: String(err).slice(0, 120) })
-    }
-    this.sdk?.init(this.containerId, { width: G2_DISPLAY.width, height: G2_DISPLAY.height })
-    if (this.sdk?.onGesture) {
-      this.sdk.onGesture((g) => this.dispatch({ kind: 'gesture', gesture: g.type }))
-    } else if (this.sdk?.onTouch) {
-      this.sdk.onTouch((e) => {
-        const g = mapTouchToGesture(e)
-        if (g) this.dispatch({ kind: 'gesture', gesture: g })
-      })
-    }
-    this.dispatch({ kind: 'boot_done' })
-    this.pollTimer = setInterval(() => void this.refreshFeed(), this.host.pollMs ?? 4000)
-    void this.refreshFeed()
-  }
-
-  dispatch(event: G2Event): void {
-    if (this.disposed) return
-    const before = this.ctx.state
-    this.ctx = reduceG2(this.ctx, event)
-    this.render(renderG2Frame(this.ctx))
-    this.runSideEffects(event, before)
-  }
-
-  getContext(): G2Context {
-    return this.ctx
-  }
-
-  /** Host-driven side effects that fetch or submit — kept out of the pure reducer.
-   *  `beforeState` discriminates transitions so effects fire exactly once per transition. */
-  private runSideEffects(event: G2Event, beforeState: G2StateName): void {
-    switch (event.kind) {
-      case 'gesture': {
-        const s = this.ctx.state
-        if (s === 'signalDetail' || s === 'threadSummary') {
-          const sig = this.ctx.signals[this.ctx.cursor]
-          if (!sig) break
-          if (event.gesture === 'single_press' && beforeState === 'signalDetail' && s === 'threadSummary') {
-            void this.requestSummary(sig)
-          }
-          if (event.gesture === 'double_press' && beforeState === 'signalDetail') {
-            void this.postSignalAction(sig.id, 'save')
-            this.dispatch({ kind: 'toast', text: 'Saved to inbox', level: 'success' })
-          }
-          if (event.gesture === 'long_press_release' && (beforeState === 'signalDetail' || beforeState === 'threadSummary')) {
-            void this.requestDraft(sig)
-          }
-        } else if (s === 'replyPreview' && beforeState === 'replyPreview') {
-          if (event.gesture === 'double_press') void this.requestDraft(this.ctx.signals[this.ctx.cursor], true)
-          if (event.gesture === 'long_press_release') this.startVoice('reply_edit')
-        } else if (s === 'actionConfirm' && beforeState === 'actionConfirm' && event.gesture === 'single_press' && this.ctx.pendingAction) {
-          void this.confirmAction(this.ctx.pendingAction.actionId)
-        } else if ((s === 'idle' || s === 'signalCount') && event.gesture === 'long_press') {
-          this.startVoice('command')
-        }
-        break
-      }
-      case 'voice_transcript':
-        void this.executeVoice(event.transcript)
-        break
-      case 'timeout':
-        break // state handled in reducer
-      default:
-        break
-    }
-    // Confirmation countdown: expire visually after 15s.
-    if (this.ctx.state === 'actionConfirm' && this.ctx.pendingAction && !this.confirmTimer) {
-      this.confirmTimer = setInterval(() => {
-        if (!this.ctx.pendingAction || this.ctx.pendingAction.expiresAt < Date.now()) {
-          if (this.confirmTimer) clearInterval(this.confirmTimer)
-          this.confirmTimer = null
-          if (this.ctx.state === 'actionConfirm') {
-            this.dispatch({ kind: 'timeout', scope: 'confirm' })
-          }
-        } else {
-          this.render(renderG2Frame(this.ctx))
-        }
-      }, 500)
-    }
-  }
-
-  render(frame: G2Frame): void {
-    const html = frameToHtml(frame)
-    if (this.sdk?.registerMedia) {
-      this.sdk.registerMedia(this.containerId, html)
-    } else {
-      // Fallback container (dev simulators): render into the named container if present.
-      const el = typeof document !== 'undefined' ? document.getElementById(this.containerId) : null
-      if (el) el.innerHTML = html
-    }
-  }
-
-  // ───────────────────────── network calls (minimal payloads) ─────────────────────────
-
-  private async api(path: string, init?: RequestInit): Promise<Record<string, unknown> | null> {
-    try {
-      const res = await fetch(`${this.host.apiBase}${path}`, {
-        ...init,
-        headers: {
-          authorization: `Bearer ${this.host.token}`,
-          'content-type': 'application/json',
-          ...(init?.headers ?? {}),
-        },
-      })
-      const json = await res.json() as Record<string, unknown>
-      if (!json || json.ok !== true) {
-        this.dispatch({ kind: 'error', code: String((json?.error as { code?: string })?.code ?? 'INTERNAL'), hint: 'Retry from the signal, or check connectivity.' })
-        return null
-      }
-      return json.data as Record<string, unknown>
-    } catch (err) {
-      this.dispatch({ kind: 'connectivity', online: false })
-      this.log('api call failed', { path, err: String(err).slice(0, 120) })
+const gestureFromEventType = (type: OsEventTypeList | undefined): G2GestureType | null => {
+  switch (type) {
+    case OsEventTypeList.CLICK_EVENT:
+    case undefined:
+      return 'single_press'
+    case OsEventTypeList.DOUBLE_CLICK_EVENT:
+      return 'double_press'
+    case OsEventTypeList.SCROLL_TOP_EVENT:
+      return 'swipe_up'
+    case OsEventTypeList.SCROLL_BOTTOM_EVENT:
+      return 'swipe_down'
+    default:
       return null
+  }
+}
+
+const gestureFromSystemEvent = (type: OsEventTypeList | undefined): G2GestureType | null => {
+  if (type === OsEventTypeList.LONG_PRESS_EVENT) return 'long_press'
+  if (type === OsEventTypeList.LONG_PRESS_RELEASE_EVENT) return 'long_press_release'
+  return null
+}
+
+const toBase64 = (bytes: Uint8Array): string => {
+  let binary = ''
+  const chunk = 0x8000
+  for (let offset = 0; offset < bytes.length; offset += chunk) {
+    binary += String.fromCharCode(...bytes.subarray(offset, offset + chunk))
+  }
+  return btoa(binary)
+}
+
+/** PCM is already 16 kHz S16LE mono; only a RIFF header is needed. */
+const pcmToWav = (chunks: Uint8Array[]): Uint8Array => {
+  const dataLength = chunks.reduce((total, chunk) => total + chunk.length, 0)
+  const buffer = new ArrayBuffer(44 + dataLength)
+  const view = new DataView(buffer)
+  const writeAscii = (offset: number, value: string): void => {
+    for (let i = 0; i < value.length; i++) view.setUint8(offset + i, value.charCodeAt(i))
+  }
+  writeAscii(0, 'RIFF')
+  view.setUint32(4, 36 + dataLength, true)
+  writeAscii(8, 'WAVE')
+  writeAscii(12, 'fmt ')
+  view.setUint32(16, 16, true)
+  view.setUint16(20, 1, true)
+  view.setUint16(22, 1, true)
+  view.setUint32(24, 16_000, true)
+  view.setUint32(28, 32_000, true)
+  view.setUint16(32, 2, true)
+  view.setUint16(34, 16, true)
+  writeAscii(36, 'data')
+  view.setUint32(40, dataLength, true)
+  const target = new Uint8Array(buffer, 44)
+  let offset = 0
+  for (const chunk of chunks) {
+    target.set(chunk, offset)
+    offset += chunk.length
+  }
+  return new Uint8Array(buffer)
+}
+
+class ApiFailure extends Error {
+  readonly code: string
+  readonly status: number
+  constructor(code: string, message: string, status: number) {
+    super(message)
+    this.code = code
+    this.status = status
+  }
+}
+
+export class GlanceWireApp {
+  private ctx: G2Context = initialG2Context()
+  private readonly audio: Uint8Array[] = []
+  private capturing = false
+  private voiceTimer: number | null = null
+  private pollTimer: number | null = null
+  private feedInFlight = false
+  private lastFrame = ''
+  private configured: boolean
+
+  constructor(
+    private readonly bridge: EvenAppBridge,
+    private readonly config: HostConfig | null,
+    private readonly log: (message: string, meta?: Record<string, unknown>) => void = () => undefined,
+  ) {
+    this.configured = config != null
+  }
+
+  async start(): Promise<void> {
+    const created = await this.bridge.createStartUpPageContainer(new CreateStartUpPageContainer({
+      containerTotalNum: 1,
+      textObject: [new TextContainerProperty({
+        xPosition: 0,
+        yPosition: 0,
+        width: 576,
+        height: 288,
+        borderWidth: 0,
+        borderColor: 0,
+        paddingLength: 4,
+        containerID: CONTAINER_ID,
+        containerName: CONTAINER_NAME,
+        content: 'GLANCEWIRE\nStarting...',
+        textColor: 4,
+        isEventCapture: 1,
+      })],
+    }))
+    if (created !== 0) {
+      this.log('startup page rejected', { created })
+      return
     }
+
+    this.bridge.onEvenHubEvent((event) => this.onEvent(event))
+
+    if (!this.config) {
+      this.renderText(
+        'GLANCEWIRE\n\nSetup required\nOpen setup.html on your phone and pair with the 6-digit code from the companion.\n\nThen reopen GlanceWire.',
+      )
+      return
+    }
+
+    this.dispatch({ kind: 'boot_done' })
+    this.pollTimer = window.setInterval(() => { void this.refreshFeed() }, 4_000)
+    await this.refreshFeed()
+  }
+
+  stop(): void {
+    if (this.pollTimer) clearInterval(this.pollTimer)
+    this.pollTimer = null
+    this.stopVoiceCapture()
+  }
+
+  private onEvent(event: EvenHubEvent): void {
+    const audio = event.audioEvent
+    if (audio) {
+      if (this.capturing) this.audio.push(new Uint8Array(audio.audioPcm))
+      return
+    }
+
+    const textType = event.textEvent?.eventType
+    if (event.textEvent) {
+      const gesture = gestureFromEventType(textType)
+      if (gesture) this.dispatch({ kind: 'gesture', gesture })
+      return
+    }
+
+    const systemGesture = gestureFromSystemEvent(event.sysEvent?.eventType)
+    if (systemGesture) this.dispatch({ kind: 'gesture', gesture: systemGesture })
+  }
+
+  private dispatch(event: G2Event): void {
+    if (!this.configured) return
+    const previous = this.ctx
+    this.ctx = reduceG2(this.ctx, event)
+    this.render()
+    void this.runSideEffects(previous, event)
+  }
+
+  private async runSideEffects(previous: G2Context, event: G2Event): Promise<void> {
+    if (event.kind === 'gesture') {
+      const before = previous.state
+      const after = this.ctx.state
+      const gesture = event.gesture
+
+      if (gesture === 'long_press' && after === 'voiceListening') {
+        await this.beginVoice()
+        return
+      }
+      if (gesture === 'long_press_release' && before === 'voiceListening') {
+        await this.finishVoice()
+        return
+      }
+      if (gesture === 'swipe_up' && before === 'voiceListening') {
+        this.stopVoiceCapture()
+        return
+      }
+      if (before === 'idle' && gesture === 'double_press') {
+        await this.bridge.shutDownPageContainer(1)
+        return
+      }
+
+      const signal = this.ctx.signals[this.ctx.cursor]
+      if (before === 'signalDetail' && gesture === 'single_press' && after === 'threadSummary' && signal) {
+        await this.requestSummary(signal)
+        return
+      }
+      if (before === 'signalDetail' && gesture === 'double_press' && signal) {
+        await this.request(`/api/v1/signals/${signal.id}/save`, 'POST')
+        this.dispatch({ kind: 'toast', text: 'Saved to inbox', level: 'success' })
+        return
+      }
+      if ((before === 'signalDetail' || before === 'threadSummary') && gesture === 'long_press_release' && signal) {
+        await this.requestDraft(signal, false)
+        return
+      }
+      if (before === 'replyPreview' && gesture === 'double_press' && signal) {
+        if (previous.pendingAction) await this.request(`/api/v1/actions/${previous.pendingAction.actionId}/cancel`, 'POST').catch(() => undefined)
+        await this.requestDraft(signal, true)
+        return
+      }
+      if (before === 'replyPreview' && gesture === 'single_press' && !previous.pendingAction) {
+        this.dispatch({ kind: 'toast', text: 'Approve the draft from the companion first', level: 'info' })
+        return
+      }
+      if (before === 'actionConfirm' && gesture === 'single_press' && previous.pendingAction) {
+        await this.confirmAction(previous.pendingAction.actionId)
+        return
+      }
+      if (before === 'actionConfirm' && (gesture === 'double_press' || gesture === 'swipe_up') && previous.pendingAction) {
+        await this.request(`/api/v1/actions/${previous.pendingAction.actionId}/cancel`, 'POST').catch(() => undefined)
+        this.dispatch({ kind: 'toast', text: 'Nothing sent', level: 'info' })
+      }
+      return
+    }
+
+    if (event.kind === 'voice_transcript') {
+      await this.executeVoice(event.transcript)
+    }
+  }
+
+  private render(): void {
+    const frame = renderG2Frame(this.ctx)
+    const text = frame.lines.map((line) => line.text).join('\n') + '\n\n' + frame.footer
+    this.renderText(text)
+  }
+
+  private renderText(text: string): void {
+    if (text === this.lastFrame) return
+    this.lastFrame = text
+    void this.bridge.textContainerUpgrade(new TextContainerUpgrade({
+      containerID: CONTAINER_ID,
+      containerName: CONTAINER_NAME,
+      content: text.slice(0, 1_000),
+    }))
+  }
+
+  private async api<T>(path: string, init?: RequestInit): Promise<T> {
+    if (!this.config) throw new ApiFailure('UNAUTHORIZED', 'Device is not paired', 401)
+    const response = await fetch(`${this.config.apiBase}${path}`, {
+      ...init,
+      headers: {
+        authorization: `Bearer ${this.config.token}`,
+        ...(init?.body ? { 'content-type': 'application/json' } : {}),
+        ...(init?.headers ?? {}),
+      },
+    })
+    const json = await response.json().catch(() => null) as {
+      ok?: boolean
+      data?: T
+      error?: { code?: string; message?: string }
+    } | null
+    if (!response.ok || !json?.ok) {
+      const code = json?.error?.code ?? 'INTERNAL'
+      if (response.status === 401) {
+        clearHostConfig()
+        this.configured = false
+        this.renderText('GLANCEWIRE\n\nSession expired\nOpen setup.html on your phone, pair again, then reopen GlanceWire.')
+      }
+      throw new ApiFailure(code, json?.error?.message ?? `Request failed (${response.status})`, response.status)
+    }
+    return json.data as T
+  }
+
+  private request<T = Record<string, unknown>>(
+    path: string,
+    method: string,
+    body?: unknown,
+    headers?: Record<string, string>,
+  ): Promise<T> {
+    return this.api<T>(path, {
+      method,
+      headers,
+      ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+    })
   }
 
   private async refreshFeed(): Promise<void> {
-    const data = await this.api('/api/v1/g2/feed')
-    if (!data) return
-    const signals = (data.signals as G2Context['signals']) ?? []
-    this.dispatch({
-      kind: 'signals_updated',
-      signals: signals.map((s) => ({
-        id: String(s.id), sender: String(s.sender), title: String(s.title),
-        priority: Number(s.priority), urgency: s.urgency as G2Context['signals'][number]['urgency'],
-        conversationId: s.conversationId ? String(s.conversationId) : null,
-      })),
-    })
-    if (typeof data.voiceEnabled === 'boolean' && data.voiceEnabled !== this.ctx.voiceEnabled) {
-      this.ctx.voiceEnabled = data.voiceEnabled
+    if (!this.configured || this.feedInFlight) return
+    this.feedInFlight = true
+    try {
+      const data = await this.api<FeedPayload>('/api/v1/g2/feed')
+      this.ctx = {
+        ...this.ctx,
+        voiceEnabled: data.voiceEnabled,
+        focusProfile: data.focusProfile,
+      }
+      this.dispatch({
+        kind: 'signals_updated',
+        signals: data.signals.map((signal) => ({
+          id: String(signal.id),
+          sender: String(signal.sender),
+          title: String(signal.title),
+          priority: Number(signal.priority),
+          urgency: signal.urgency,
+          conversationId: signal.conversationId ? String(signal.conversationId) : null,
+        })),
+      })
+      if (!this.ctx.online) this.dispatch({ kind: 'connectivity', online: true })
+    } catch (error) {
+      const failure = error as Error
+      this.log('feed failed', { err: failure.message.slice(0, 160) })
+      if (this.ctx.online) this.dispatch({ kind: 'connectivity', online: false })
+    } finally {
+      this.feedInFlight = false
     }
-    if (typeof data.focusProfile === 'string') this.ctx.focusProfile = data.focusProfile
-    this.dispatch({ kind: 'connectivity', online: true })
   }
 
-  private async requestSummary(sig: G2Context['signals'][number]): Promise<void> {
-    if (!sig.conversationId) {
+  private async requestSummary(signal: G2SignalItem): Promise<void> {
+    if (!signal.conversationId) {
       this.dispatch({ kind: 'toast', text: 'No thread to summarize', level: 'info' })
+      this.dispatch({ kind: 'gesture', gesture: 'swipe_up' })
       return
     }
-    const data = await this.api(`/api/v1/conversations/${sig.conversationId}/summarize`, { method: 'POST' })
-    if (!data) return
-    this.dispatch({
-      kind: 'summary_ready',
-      conversationId: sig.conversationId,
-      lines: [String(data.summary ?? '')].concat(((data.openQuestions as string[]) ?? []).slice(0, 1)).map((t) => ({ text: t, size: 'md' as const })),
-    })
+    try {
+      const data = await this.request<{ summary: string; openQuestions: string[] }>(
+        `/api/v1/conversations/${signal.conversationId}/summarize`, 'POST',
+      )
+      this.dispatch({
+        kind: 'summary_ready',
+        conversationId: signal.conversationId,
+        lines: [data.summary, ...(data.openQuestions.slice(0, 1))].map((text) => ({ text, size: 'md' as const })),
+      })
+    } catch (error) {
+      this.dispatch({ kind: 'error', code: (error as ApiFailure).code ?? 'AI_TIMEOUT', hint: (error as Error).message.slice(0, 60) })
+    }
   }
 
-  private async requestDraft(sig: G2Context['signals'][number] | undefined, regenerate = false): Promise<void> {
-    if (!sig?.conversationId) {
+  private async requestDraft(signal: G2SignalItem, regenerate: boolean): Promise<void> {
+    if (!signal.conversationId) {
       this.dispatch({ kind: 'toast', text: 'Open a signal with a thread first', level: 'info' })
       return
     }
-    const data = await this.api('/api/v1/replies/draft', {
-      method: 'POST',
-      body: JSON.stringify({ conversationId: sig.conversationId, signalId: sig.id, style: 'concise' }),
-    })
-    if (!data) return
-    const draftId = String(data.draftId ?? '')
-    const bodyText = String(data.body ?? '')
-    // Approve locally (never sends): creates the confirmation request for the G2 screen.
-    const approved = await this.api(`/api/v1/replies/${draftId}/approve`, { method: 'POST', body: '{}' })
-    if (!approved) return
-    this.dispatch({
-      kind: 'draft_ready',
-      draft: { replyDraftId: draftId, body: bodyText, destination: String(approved.destination ?? 'unknown') },
-    })
-    if (approved.actionId) {
+    try {
+      const draft = await this.request<DraftPayload>('/api/v1/replies/draft', 'POST', {
+        conversationId: signal.conversationId, signalId: signal.id, style: regenerate ? 'friendly' : 'concise',
+      })
+      const approved = await this.request<ApprovePayload>(`/api/v1/replies/${draft.draftId}/approve`, 'POST', {})
+      if (approved.status !== 'AWAITING_CONFIRMATION' && approved.status !== 'CONFIRMED') {
+        throw new ApiFailure('CONFLICT', `Action is ${approved.status} — open Reply Studio`, 409)
+      }
+      this.dispatch({
+        kind: 'draft_ready',
+        draft: { replyDraftId: draft.draftId, body: draft.body, destination: approved.destination },
+      })
       this.dispatch({
         kind: 'action_requested',
-        actionId: String(approved.actionId),
-        destination: String(approved.destination ?? 'unknown'),
-        snippet: bodyText.slice(0, 60),
-        expiresAt: new Date(String(approved.expiresAt)).getTime(),
+        actionId: approved.actionId,
+        destination: approved.destination,
+        snippet: approved.snippet,
+        expiresAt: new Date(approved.expiresAt).getTime(),
       })
+    } catch (error) {
+      this.dispatch({ kind: 'error', code: (error as ApiFailure).code ?? 'INTERNAL', hint: (error as Error).message.slice(0, 60) })
     }
-    void regenerate
   }
 
   private async confirmAction(actionId: string): Promise<void> {
-    const data = await this.api(`/api/v1/actions/${actionId}/confirm`, { method: 'POST' })
-    if (!data) {
-      this.dispatch({ kind: 'action_executed', ok: false, message: 'Delivery failed — draft kept in Reply Studio' })
-      return
+    try {
+      const result = await this.request<{ simulated: boolean }>(`/api/v1/actions/${actionId}/confirm`, 'POST')
+      this.dispatch({ kind: 'action_executed', ok: true, message: result.simulated ? 'Sent (simulator)' : 'Reply sent' })
+    } catch (error) {
+      this.dispatch({ kind: 'action_executed', ok: false, message: (error as Error).message.slice(0, 50) })
     }
-    const simulated = Boolean(data.simulated)
-    this.dispatch({
-      kind: 'action_executed',
-      ok: true,
-      message: simulated ? 'Sent (simulator — nothing left the system)' : 'Reply sent',
-    })
-    void this.refreshFeed()
   }
 
-  private async postSignalAction(signalId: string, action: 'save' | 'dismiss'): Promise<void> {
-    await this.api(`/api/v1/signals/${signalId}/${action}`, { method: 'POST' })
+  private async beginVoice(): Promise<void> {
+    if (this.capturing) return
+    if (!this.ctx.voiceEnabled) {
+      this.dispatch({ kind: 'toast', text: 'Voice disabled by profile', level: 'failure' })
+      return
+    }
+    this.audio.length = 0
+    this.capturing = true
+    const started = await this.bridge.audioControl(true, AudioInputSource.Glasses)
+    if (!started || !this.capturing) {
+      // The user may have released before the host acknowledged the start.
+      this.capturing = false
+      if (started) void this.bridge.audioControl(false)
+      if (!started) this.dispatch({ kind: 'voice_failed', reason: 'Microphone unavailable' })
+      return
+    }
+    this.voiceTimer = window.setTimeout(() => { void this.finishVoice() }, MAX_VOICE_MS)
+  }
+
+  private stopVoiceCapture(): void {
+    if (this.voiceTimer) clearTimeout(this.voiceTimer)
+    this.voiceTimer = null
+    if (!this.capturing) return
+    this.capturing = false
+    void this.bridge.audioControl(false)
+  }
+
+  private async finishVoice(): Promise<void> {
+    if (!this.capturing) return
+    this.stopVoiceCapture()
+    const chunks = [...this.audio]
+    this.audio.length = 0
+    if (chunks.length === 0) {
+      this.dispatch({ kind: 'voice_failed', reason: 'Heard nothing — try again' })
+      return
+    }
+    const wav = pcmToWav(chunks)
+    if (wav.byteLength < 2_000) {
+      this.dispatch({ kind: 'voice_failed', reason: 'Too short — hold while speaking' })
+      return
+    }
+    try {
+      const transcription = await this.request<{ transcript: string }>('/api/v1/voice/transcribe', 'POST', {
+        audioBase64: toBase64(wav),
+        mimeType: 'audio/wav',
+      })
+      this.dispatch({ kind: 'voice_transcript', transcript: transcription.transcript })
+    } catch (error) {
+      this.dispatch({ kind: 'voice_failed', reason: (error as Error).message.slice(0, 50) })
+    }
   }
 
   private async executeVoice(transcript: string): Promise<void> {
-    const ctx = this.ctx
-    const current = ctx.signals[ctx.cursor]
-    // Persist the last draft id for voice follow-ups.
-    const data = await this.api('/api/v1/voice/command', {
-      method: 'POST',
-      body: JSON.stringify({ transcript, source: 'asr' }),
-      headers: {
-        'x-gw-voice-context': JSON.stringify({
-          conversationId: current?.conversationId ?? null,
-          signalId: current?.id ?? null,
-          replyDraftId: ctx.draft?.replyDraftId ?? null,
-        }),
-      },
-    })
-    if (!data) return
-    const requires = data.requiresConfirmation as { actionId: string; destination: string; snippet: string; expiresAt: string } | undefined
-    if (requires) {
-      this.dispatch({ kind: 'action_requested', actionId: requires.actionId, destination: requires.destination, snippet: requires.snippet, expiresAt: new Date(requires.expiresAt).getTime() })
+    try {
+      const context = {
+        conversationId: this.ctx.signals[this.ctx.cursor]?.conversationId ?? null,
+        signalId: this.ctx.signals[this.ctx.cursor]?.id ?? null,
+        replyDraftId: this.ctx.draft?.replyDraftId ?? null,
+      }
+      const result = await this.request<VoicePayload>(
+        '/api/v1/voice/command',
+        'POST',
+        { transcript, source: 'asr' },
+        { 'x-gw-voice-context': JSON.stringify(context) },
+      )
+      if (result.requiresConfirmation) {
+        this.dispatch({
+          kind: 'action_requested',
+          ...result.requiresConfirmation,
+          expiresAt: new Date(result.requiresConfirmation.expiresAt).getTime(),
+        })
+      } else {
+        this.dispatch({ kind: 'toast', text: result.spoken.slice(0, 90), level: 'info' })
+      }
+    } catch (error) {
+      this.dispatch({ kind: 'voice_failed', reason: (error as Error).message.slice(0, 50) })
     }
-    this.dispatch({ kind: 'toast', text: String(data.spoken ?? 'Done').slice(0, 60), level: 'success' })
-  }
-
-  // ───────────────────────── voice capture ─────────────────────────
-
-  private voiceActive = false
-
-  startVoice(mode: 'command' | 'reply_edit'): void {
-    this.dispatch({ kind: 'voice_started', mode })
-    if (this.voiceActive || !this.sdk?.mic) return
-    this.voiceActive = true
-    const chunks: Uint8Array[] = []
-    this.sdk.mic.start(
-      (chunk) => chunks.push(new Uint8Array(chunk)),
-      { sampleRate: 16000, channels: 1, bitsPerSample: 16 },
-    )
-    // Fixed capture window: the microphone is NEVER left active indefinitely.
-    setTimeout(() => {
-      if (!this.voiceActive) return
-      this.voiceActive = false
-      this.sdk?.mic.stop()
-      const total = chunks.reduce((n, c) => n + c.length, 0)
-      const wav = this.wrapPcmToWav(chunks, total, 16000)
-      void this.transcribeAndRun(wav)
-    }, 4000)
-  }
-
-  stopVoiceCapture(): void {
-    this.voiceActive = false
-    this.sdk?.mic?.stop()
-  }
-
-  private async transcribeAndRun(wav: ArrayBuffer): Promise<void> {
-    const b64 = this.toBase64(new Uint8Array(wav))
-    const tr = await this.api('/api/v1/voice/transcribe', {
-      method: 'POST',
-      body: JSON.stringify({ audioBase64: b64, mimeType: 'audio/wav' }),
-    })
-    if (!tr || typeof tr.transcript !== 'string') {
-      this.dispatch({ kind: 'voice_failed', reason: 'Could not hear you — try again or use the companion' })
-      return
-    }
-    this.dispatch({ kind: 'voice_transcript', transcript: tr.transcript })
-  }
-
-  private wrapPcmToWav(chunks: Uint8Array[], total: number, sampleRate: number): ArrayBuffer {
-    const buffer = new ArrayBuffer(44 + total)
-    const view = new DataView(buffer)
-    const wstr = (off: number, s: string) => { for (let i = 0; i < s.length; i++) view.setUint8(off + i, s.charCodeAt(i)) }
-    wstr(0, 'RIFF'); view.setUint32(4, 36 + total, true); wstr(8, 'WAVE')
-    wstr(12, 'fmt '); view.setUint32(16, 16, true); view.setUint16(20, 1, true); view.setUint16(22, 1, true)
-    view.setUint32(24, sampleRate, true); view.setUint32(28, sampleRate * 2, true)
-    view.setUint16(32, 2, true); view.setUint16(34, 16, true)
-    wstr(36, 'data'); view.setUint32(40, total, true)
-    let off = 44
-    for (const c of chunks) { new Uint8Array(buffer, off).set(c); off += c.length }
-    return buffer
-  }
-
-  private toBase64(bytes: Uint8Array): string {
-    let binary = ''
-    for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i])
-    return btoa(binary)
-  }
-
-  /** Controlled shutdown: stop timers, mic, and render the goodbye screen. */
-  dispose(): void {
-    this.disposed = true
-    if (this.pollTimer) clearInterval(this.pollTimer)
-    if (this.confirmTimer) clearInterval(this.confirmTimer)
-    this.stopVoiceCapture()
-    this.dispatch({ kind: 'shutdown' })
   }
 }
+
+export const createGlanceWireApp = (bridge: EvenAppBridge, config: HostConfig | null): GlanceWireApp =>
+  new GlanceWireApp(bridge, config)

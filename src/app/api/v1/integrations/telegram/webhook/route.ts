@@ -32,7 +32,12 @@ export async function POST(req: NextRequest) {
   const secretHeader = req.headers.get('x-telegram-bot-api-secret-token')
   let update: TgUpdate
   try {
-    update = await req.json() as TgUpdate
+    const text = await req.text()
+    if (Buffer.byteLength(text, 'utf8') > env.webhookMaxBytes) {
+      log.warn('webhook body over cap', { bytes: Buffer.byteLength(text, 'utf8') })
+      return NextResponse.json({ ok: false }, { status: 413 })
+    }
+    update = JSON.parse(text) as TgUpdate
   } catch {
     return NextResponse.json({ ok: false, error: 'malformed json' }, { status: 400 })
   }
@@ -46,7 +51,7 @@ export async function POST(req: NextRequest) {
   const conn = connections.find((c) => verifyWebhookSecret(secretHeader, c.webhookSecret))
   if (!conn) {
     await recordAudit({
-      tenantId: connections[0]?.tenantId ?? 'unknown', actor: 'telegram', actorKind: 'webhook',
+      tenantId: 'unknown', actor: 'telegram', actorKind: 'webhook',
       action: 'telegram.webhook_auth_failed',
       summary: 'Webhook rejected: secret mismatch or missing secret',
       correlationId: corr,

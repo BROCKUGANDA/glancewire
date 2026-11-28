@@ -11,15 +11,15 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { SUPPORTED_COMMANDS } from '@/packages/voice-engine/intents'
 
-const STATUS_MATRIX: Array<{ area: string; status: 'REAL' | 'REAL (verified in sandbox)' | 'REAL (hardware verification pending)' | 'SIMULATOR'; note: string }> = [
+const STATUS_MATRIX: Array<{ area: string; status: 'REAL' | 'REAL (verified in sandbox)' | 'REAL (hardware verification pending)' | 'REAL (live bot pending)' | 'SIMULATOR'; note: string }> = [
   { area: 'Signal pipeline (ingest → normalize → dedupe → classify → score → deliver)', status: 'REAL (verified in sandbox)', note: 'Deterministic core; exercised end-to-end including dedup and suppression.' },
   { area: 'AI summarization, drafting, commitment extraction', status: 'REAL (verified in sandbox)', note: 'z-ai LLM with schema validation + deterministic fallbacks when the provider is unavailable.' },
   { area: 'Speech-to-text voice commands', status: 'REAL (verified in sandbox)', note: 'z-ai ASR on 16kHz WAV; typed fallback always available.' },
-  { area: 'Telegram Bot API (pairing, webhooks, long-poll, send)', status: 'REAL (hardware verification pending)', note: 'Full client implemented against api.telegram.org. Needs a real bot token + reachable host to verify live; simulator exercises the same code path.' },
-  { area: 'G2 display + gesture logic', status: 'REAL (hardware verification pending)', note: 'Canonical state machine verified via the simulator; MVP SDK handshake, gesture timing and mic buffer format need device access.' },
-  { area: 'Action Guard (authorization, confirmation, idempotency)', status: 'REAL (verified in sandbox)', note: 'Confirmation TTL, replay refusal, permission gates — covered by tests.' },
-  { area: 'Data export / deletion / consent', status: 'REAL (verified in sandbox)', note: 'JSON export, retention purge, full wipe, consent revocation — all audited.' },
-  { area: '.ehpk packaging', status: 'SIMULATOR', note: 'Archive script included; must be validated with the official Even Hub toolchain before submission.' },
+  { area: 'Telegram Bot API (pairing, discovery, webhooks, long-poll, send)', status: 'REAL (live bot pending)', note: 'Full client implemented against api.telegram.org; chat discovery/selection and long-poll offset handling are tested. A real token + reachable host is needed for a live round-trip.' },
+  { area: 'G2 display + gesture logic', status: 'REAL (hardware verification pending)', note: 'Official Even Hub SDK 0.0.16; the shared state machine and API payloads are verified, but touch timing and display composition need a physical G2.' },
+  { area: 'Action Guard (authorization, confirmation, atomic execution)', status: 'REAL (verified in sandbox)', note: 'Consent + permission gates, conditional confirmation/execution, replay refusal — covered by tests including concurrent execution.' },
+  { area: 'Data export / deletion / consent', status: 'REAL (verified in sandbox)', note: 'JSON export, FK-safe retention/full wipe, real consent GET state and revocation effects — all audited.' },
+  { area: '.ehpk packaging', status: 'REAL (hardware verification pending)', note: 'Built with the official evenhub packer against SDK 0.0.16; produced dist/glancewire-g2-1.0.0.ehpk.' },
 ]
 
 export function Help() {
