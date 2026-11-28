@@ -1,0 +1,86 @@
+<template>
+  <style>
+    @import url("assets/film.css");
+    .stream {
+      position: absolute; top: -220px; width: 210px;
+      font-family: "JetBrains Mono", monospace; font-size: 15px; line-height: 2.05;
+      letter-spacing: .12em; color: rgba(123, 167, 144, .28); text-transform: uppercase;
+      mask-image: linear-gradient(180deg, transparent, #000 18%, #000 78%, transparent);
+    }
+    .stream span { display: block; }
+    .stream.on { color: rgba(229, 200, 120, .34); }
+    #s2-a, #s2-b, #s2-c { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 10; }
+    #s2-a h2 { font-size: 154px; }
+    #s2-a p { margin-top: 22px; font-size: 30px; color: #a9c6b6; }
+    #s2-b h2 { font-size: 196px; color: #e5c878; }
+    #s2-b p { margin-top: 12px; font-size: 34px; color: #d9c28e; }
+    #s2-c .triple { display: flex; align-items: center; gap: 33px; font-size: 118px; font-weight: 800; letter-spacing: -.045em; }
+    #s2-c .triple span { color: #83e5b4; }
+    #s2-c .triple i { font-style: normal; color: #527d68; font-size: 70px; font-weight: 300; }
+    #s2-c .subrow { display: flex; gap: 120px; margin-top: 26px; }
+    #s2-c .subrow div { width: 320px; text-align: center; font-family: "JetBrains Mono", monospace; font-size: 15px; letter-spacing: .12em; color: #8fb9a3; text-transform: uppercase; }
+    #s2-rule { position: absolute; left: 50%; top: 54%; width: 620px; height: 1px; margin-left: -310px; background: linear-gradient(90deg, transparent, rgba(229,200,120,.6), transparent); }
+    #s2-badge { position: absolute; left: 50%; bottom: 160px; transform: translateX(-50%); }
+    #s2-topfade { position: absolute; top: 0; left: 0; right: 0; height: 154px; z-index: 25; background: linear-gradient(180deg, #07110e 0%, rgba(7,17,14,.95) 54%, rgba(7,17,14,0) 100%); }
+  </style>
+
+  <div id="root" data-composition-id="s2" data-width="1920" data-height="1080">
+    <div class="grid"></div>
+    <div class="stream" id="s2-st1" style="left:70px"><span>urgent</span><span>can you</span><span>reminder</span><span>fyi</span><span>deadline</span><span>urgent</span><span>reply</span><span>later</span><span>can you</span><span>noise</span><span>urgent</span><span>fyi</span></div>
+    <div class="stream on" id="s2-st2" style="left:330px; top:-40px"><span>asap</span><span>action required</span><span>weekly digest</span><span>sync?</span><span>approval</span><span>asap</span><span>promo</span><span>follow up</span><span>urgent</span><span>digest</span><span>asap</span><span>later</span></div>
+    <div class="stream" id="s2-st3" style="right:340px; top:-120px"><span>unread</span><span>meeting</span><span>promo</span><span>invoice</span><span>question</span><span>unread</span><span>deadline</span><span>fyi</span><span>meeting</span><span>noise</span><span>unread</span><span>later</span></div>
+    <div class="stream on" id="s2-st4" style="right:70px; top:-260px"><span>99+</span><span>new message</span><span>reply</span><span>99+</span><span>asap</span><span>digest</span><span>new message</span><span>99+</span><span>promo</span><span>reply</span><span>asap</span><span>unread</span></div>
+    <div id="s2-topfade"></div>
+
+    <div class="brand"><img src="assets/logo-signal.svg" alt="" /><div><div class="brand-name">GLANCEWIRE</div><div class="brand-sub">Signal Atlas · AI Azimara</div></div></div>
+    <div class="chapter"><b>00</b> / THE FEED PROBLEM</div>
+
+    <div id="s2-rule"></div>
+
+    <div id="s2-a">
+      <h2 class="display">Interruption<br /><span style="color:#e5c878">is the interface.</span></h2>
+      <p>Three screens. Thirty tabs. A hundred notifications.</p>
+    </div>
+
+    <div id="s2-b">
+      <h2 class="display">Noise</h2>
+      <p>is not signal.</p>
+    </div>
+
+    <div id="s2-c">
+      <div class="triple"><span>GLANCE</span><i>→</i><span>THINK</span><i>→</i><span>ACT</span></div>
+      <div class="subrow"><div>prioritize what matters</div><div>reason about context</div><div>act with one confirmation</div></div>
+    </div>
+
+    <div class="caption-wrap clip" data-start="0.37" data-duration="2.54" data-track-kind="captions">
+      <div class="caption-panel" id="s2-c1">Phones were built for interruption.</div>
+    </div>
+    <div class="caption-wrap clip" data-start="2.86" data-duration="2.92" data-track-kind="captions">
+      <div class="caption-panel" id="s2-c2">On a wearable, a feed becomes noise you cannot escape.</div>
+    </div>
+    <div class="caption-wrap clip" data-start="5.76" data-duration="6.76" data-track-kind="captions">
+      <div class="caption-panel" id="s2-c3">GlanceWire turns communication into a signal layer.</div>
+    </div>
+
+    <div class="grain"></div>
+    <div class="vignette"></div>
+  </div>
+
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    tl.fromTo("#s2-st1", { y: 0 }, { y: -300, duration: 13.2, ease: "none" }, 0);
+    tl.fromTo("#s2-st2", { y: 0 }, { y: 240, duration: 13.2, ease: "none" }, 0);
+    tl.fromTo("#s2-st3", { y: 0 }, { y: -260, duration: 13.2, ease: "none" }, 0);
+    tl.fromTo("#s2-st4", { y: 0 }, { y: 320, duration: 13.2, ease: "none" }, 0);
+    tl.fromTo("#s2-a", { opacity: 0, scale: .96 }, { opacity: 1, scale: 1, duration: .55, ease: "power3.out" }, .3);
+    tl.to("#s2-a", { opacity: 0, filter: "blur(8px)", duration: .35, ease: "power2.in" }, 2.62);
+    tl.fromTo("#s2-b", { opacity: 0, scale: 1.12, filter: "blur(10px)" }, { opacity: 1, scale: 1, filter: "blur(0px)", duration: .72, ease: "power3.out" }, 2.86);
+    tl.to("#s2-b", { opacity: 0, filter: "blur(9px)", duration: .38, ease: "power2.in" }, 5.42);
+    tl.fromTo("#s2-c", { opacity: 0, y: 28 }, { opacity: 1, y: 0, duration: .7, ease: "power3.out" }, 5.78);
+    tl.fromTo("#s2-rule", { opacity: 0, scaleX: .4 }, { opacity: 1, scaleX: 1, duration: .9, ease: "power2.out" }, .5);
+    tl.fromTo("#s2-c1", { opacity: 0, y: 18 }, { opacity: 1, y: 0, duration: .3 }, .37);
+    tl.fromTo("#s2-c2", { opacity: 0, y: 18 }, { opacity: 1, y: 0, duration: .3 }, 2.86);
+    tl.fromTo("#s2-c3", { opacity: 0, y: 18 }, { opacity: 1, y: 0, duration: .3 }, 5.76);
+    window.__timelines["s2"] = tl;
+  </script>
+</template>

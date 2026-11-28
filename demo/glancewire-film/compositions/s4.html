@@ -1,0 +1,84 @@
+<template>
+  <style>
+    @import url("assets/film.css");
+    #s4-window { left: 70px; top: 170px; width: 1100px; height: 688px; z-index: 8; }
+    #s4-right { position: absolute; right: 86px; top: 184px; width: 556px; z-index: 20; }
+    #s4-headline h2 { font-size: 58px; margin-top: 16px; }
+    #s4-tags { display: flex; flex-direction: column; gap: 12px; margin-top: 34px; }
+    #s4-tags .chip { justify-content: space-between; width: 100%; padding: 15px 18px; font-size: 14px; }
+    #s4-tags .chip b { color: #83e5b4; font-weight: 500; }
+    #s4-commit { position: absolute; inset: 0; }
+    .s4-card { margin-top: 22px; padding: 26px; border-radius: 14px; border: 1px solid rgba(229,200,120,.3); background: rgba(27,37,26,.82); }
+    .s4-card .top { display: flex; gap: 10px; align-items: center; }
+    .s4-desc { margin-top: 20px; font-size: 30px; line-height: 1.35; font-weight: 600; letter-spacing: -.02em; }
+    .s4-meta { display: flex; justify-content: space-between; margin-top: 24px; padding-top: 17px; border-top: 1px solid rgba(229,200,120,.16); font-family: "JetBrains Mono", monospace; font-size: 12px; letter-spacing: .1em; color: #b8a77d; text-transform: uppercase; }
+    #s4-inferred { margin-top: 20px; padding: 16px 18px; border: 1px solid rgba(229,200,120,.42); border-radius: 10px; display: flex; justify-content: space-between; align-items: center; }
+    #s4-inferred span { font-family: "JetBrains Mono", monospace; font-size: 12px; letter-spacing: .15em; color: #b8a77d; text-transform: uppercase; }
+    #s4-inferred b { font-size: 20px; color: #e5c878; font-weight: 600; }
+    #s4-count { margin-top: 24px; display: flex; align-items: baseline; gap: 12px; }
+    #s4-count b { font-size: 54px; line-height: 1; color: #f1f5f1; letter-spacing: -.04em; }
+    #s4-count span { font-family: "JetBrains Mono", monospace; font-size: 12px; letter-spacing: .14em; color: #7ba790; text-transform: uppercase; }
+  </style>
+
+  <div id="root" data-composition-id="s4" data-width="1920" data-height="1080">
+    <div class="grid"></div>
+    <div class="brand"><img src="assets/logo-signal.svg" alt="" /><div><div class="brand-name">GLANCEWIRE</div><div class="brand-sub">Signal Atlas · AI Azimara</div></div></div>
+    <div class="chapter"><b>02</b> / THINK</div>
+
+    <div class="window" id="s4-window">
+      <div class="window-top"></div>
+      <img src="assets/screens/conversation-summary.png" alt="GlanceWire thread summary with source messages" />
+    </div>
+
+    <div id="s4-right">
+      <div id="s4-headline">
+        <div class="eyebrow">Thread intelligence</div>
+        <h2 class="display">What was said.<br />What was decided.</h2>
+        <p style="margin-top:18px;font-size:22px;line-height:1.5;color:#a9c6b6">Every summary statement stays linked to the messages that produced it.</p>
+        <div id="s4-tags">
+          <div class="chip"><span>Decisions</span><b>linked</b></div>
+          <div class="chip"><span>Open questions</span><b>3</b></div>
+          <div class="chip"><span>Contradictions</span><b>visible</b></div>
+        </div>
+      </div>
+
+      <div id="s4-commit">
+        <div class="eyebrow">Commitment radar</div>
+        <div class="s4-card">
+          <div class="top"><span class="chip warn">approval requested</span><span class="chip">simulated</span></div>
+          <div class="s4-desc">Could you review the regression report before the weekend?</div>
+          <div class="s4-meta"><span>Responsible: user</span><span>Confidence 80%</span></div>
+          <div id="s4-inferred"><span>Due</span><b>before the weekend · INFERRED</b></div>
+        </div>
+        <div id="s4-count"><b>12</b><span>open commitments<br />surfaced, not silently confirmed</span></div>
+      </div>
+    </div>
+
+    <div class="caption-wrap clip" data-start="0.37" data-duration="9.05" data-track-kind="captions">
+      <div class="caption-panel" id="s4-c1">Summaries, decisions and open questions — source-linked.</div>
+    </div>
+    <div class="caption-wrap clip" data-start="9.56" data-duration="5.45" data-track-kind="captions">
+      <div class="caption-panel" id="s4-c2">The commitment radar finds promises, approvals, meetings and deadlines.</div>
+    </div>
+    <div class="caption-wrap clip" data-start="15.15" data-duration="5.58" data-track-kind="captions">
+      <div class="caption-panel" id="s4-c3">Inferred dates stay labelled until you confirm them.</div>
+    </div>
+
+    <div class="grain"></div>
+    <div class="vignette"></div>
+  </div>
+
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    tl.fromTo("#s4-window", { opacity: 0, x: -35, scale: .988 }, { opacity: 1, x: 0, scale: 1, duration: .8, ease: "power3.out" }, .3);
+    tl.fromTo("#s4-headline", { opacity: 0, x: 26 }, { opacity: 1, x: 0, duration: .6, ease: "power3.out" }, .55);
+    tl.fromTo("#s4-tags .chip", { opacity: 0, x: 18 }, { opacity: 1, x: 0, duration: .35, stagger: .12 }, 1.1);
+    tl.to("#s4-headline", { opacity: 0, x: -18, duration: .32, ease: "power2.in" }, 9.5);
+    tl.fromTo("#s4-commit", { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: .6, ease: "power3.out" }, 9.65);
+    tl.fromTo("#s4-inferred", { borderColor: "rgba(229,200,120,.18)", boxShadow: "0 0 0 rgba(229,200,120,0)" }, { borderColor: "rgba(229,200,120,.72)", boxShadow: "0 0 28px rgba(229,200,120,.10)", duration: .55 }, 15.22);
+    tl.fromTo("#s4-c1", { opacity: 0, y: 18 }, { opacity: 1, y: 0, duration: .3 }, .37);
+    tl.fromTo("#s4-c2", { opacity: 0, y: 18 }, { opacity: 1, y: 0, duration: .3 }, 9.56);
+    tl.fromTo("#s4-c3", { opacity: 0, y: 18 }, { opacity: 1, y: 0, duration: .3 }, 15.15);
+    window.__timelines["s4"] = tl;
+  </script>
+</template>

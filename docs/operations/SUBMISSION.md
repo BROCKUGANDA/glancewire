@@ -8,7 +8,7 @@ Track: **01 · Messaging & News** — special prize target: **Best Telegram inte
 | Requirement | Status | Location |
 | --- | --- | --- |
 | Public GitHub repository + setup README | Ready to publish from this tree | `README.md`, `docs/operations/SETUP.md` |
-| Demo video, ≤3 minutes, simulator or G2 | Script ready; recording is the remaining external step | `docs/product/DEMO-SCRIPT.md` |
+| Demo video, ≤3 minutes, simulator or G2 | **Recorded — 2:40**, 1080p30, narrated | [v1.1.0 video asset](https://github.com/BROCKUGANDA/glancewire/releases/download/v1.1.0/glancewire-demo-v1.0.0.mp4) |
 | Short description: problem, audience, how it works, track | Ready | `docs/product/PRODUCT.md` + README §1 |
 | Up to 5 API feature requests | Ready (5) | `docs/product/API-REQUESTS.md` |
 | Optional packaged `.ehpk` | Built with official SDK 0.0.16 | `dist/glancewire-g2-1.0.0.ehpk` |
@@ -41,7 +41,7 @@ which is ignored. No API keys are bundled into the `.ehpk`.
 | 9 | Security documentation | `SECURITY.md` + `docs/security/THREAT-MODEL.md` |
 | 10 | Test report (real output) | `docs/testing/TEST-REPORT.md` |
 | 11 | Demo script | `docs/product/DEMO-SCRIPT.md` |
-| 12 | Demo video (≤3 min) | external recording step |
+| 12 | Demo video (2:40) | [v1.1.0 video asset](https://github.com/BROCKUGANDA/glancewire/releases/download/v1.1.0/glancewire-demo-v1.0.0.mp4) |
 | 13 | Packaged .ehpk | `dist/glancewire-g2-1.0.0.ehpk` + release asset `v1.0.0` |
 | 14 | API feature requests (5) | `docs/product/API-REQUESTS.md` |
 | 15 | Honest limitations | `docs/architecture/STATUS.md` + in-app Help |

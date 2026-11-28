@@ -1,0 +1,67 @@
+<template>
+  <style>
+    @import url("assets/film.css");
+    #s8-center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; padding-bottom: 80px; }
+    #s8-mark { width: 142px; height: 142px; margin-bottom: 30px; filter: drop-shadow(0 0 38px rgba(131,229,180,.2)); }
+    #s8-name { font-size: 132px; font-weight: 800; letter-spacing: .02em; line-height: .9; }
+    #s8-tag { margin-top: 26px; font-size: 38px; color: #b1ffd4; letter-spacing: -.02em; }
+    #s8-sub { margin-top: 18px; font-family: "JetBrains Mono", monospace; font-size: 14px; letter-spacing: .2em; color: #7ba790; text-transform: uppercase; }
+    #s8-orb { position: absolute; left: 50%; top: 50%; width: 1040px; height: 1040px; margin: -560px 0 0 -520px; border: 1px solid rgba(131,229,180,.10); border-radius: 50%; }
+    #s8-orb2 { position: absolute; left: 50%; top: 50%; width: 760px; height: 760px; margin: -420px 0 0 -380px; border: 1px dashed rgba(131,229,180,.08); border-radius: 50%; }
+    #s8-qr { position: absolute; right: 86px; bottom: 58px; display: flex; align-items: center; gap: 18px; z-index: 30; }
+    #s8-qr .code { width: 230px; height: 230px; padding: 11px; background: #f1f5f1; border-radius: 12px; box-shadow: 0 20px 60px rgba(0,0,0,.42); }
+    #s8-qr .code img { width: 100%; height: 100%; display: block; }
+    #s8-qr .meta { font-family: "JetBrains Mono", monospace; font-size: 12px; line-height: 1.9; color: #8fb9a3; letter-spacing: .08em; }
+    #s8-qr .meta b { color: #f1f5f1; font-weight: 500; }
+    #s8-track { position: absolute; left: 86px; bottom: 74px; font-family: "JetBrains Mono", monospace; font-size: 12px; line-height: 2; letter-spacing: .14em; color: #6f9d86; text-transform: uppercase; }
+    #s8-track b { color: #b1ffd4; font-weight: 500; }
+    #s8-rule { position: absolute; left: 86px; right: 86px; bottom: 46px; height: 1px; background: linear-gradient(90deg, rgba(131,229,180,.28), transparent 65%); }
+  </style>
+
+  <div id="root" data-composition-id="s8" data-width="1920" data-height="1080">
+    <div class="grid"></div>
+    <div id="s8-orb"></div>
+    <div id="s8-orb2"></div>
+
+    <div id="s8-center">
+      <img id="s8-mark" src="assets/logo-signal.svg" alt="" />
+      <div id="s8-name">GLANCEWIRE</div>
+      <div id="s8-tag">Your digital world. Only what matters.</div>
+      <div id="s8-sub">Glance · Think · Act</div>
+    </div>
+
+    <div id="s8-qr">
+      <div class="meta"><div><b>Repository</b></div><div>github.com/</div><div><b>BROCKUGANDA/glancewire</b></div><div style="margin-top:8px;color:#83e5b4">MIT licensed</div></div>
+      <div class="code"><img src="assets/qr-repo.png" alt="QR code to the GlanceWire repository" /></div>
+    </div>
+
+    <div id="s8-track"><b>Even Realities Heads Up 2026</b><br />Messaging &amp; News track · Best Telegram integration<br />Built by AI Azimara</div>
+    <div id="s8-rule"></div>
+
+    <div class="caption-wrap clip" data-start="0.37" data-duration="3.58" data-track-kind="captions">
+      <div class="caption-panel" id="s8-c1">GlanceWire. Glance, think, act.</div>
+    </div>
+    <div class="caption-wrap clip" data-start="4.11" data-duration="3.05" data-track-kind="captions">
+      <div class="caption-panel" id="s8-c2">Your digital world. Only what matters.</div>
+    </div>
+
+    <div class="grain"></div>
+    <div class="vignette"></div>
+  </div>
+
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    tl.fromTo("#s8-orb", { opacity: 0, scale: .9 }, { opacity: 1, scale: 1, duration: 1.6, ease: "power3.out" }, 0.1);
+    tl.to("#s8-orb2", { rotation: 34, duration: 10.2, ease: "none" }, 0.2);
+    tl.fromTo("#s8-mark", { opacity: 0, scale: .6, rotation: -8 }, { opacity: 1, scale: 1, rotation: 0, duration: .8, ease: "back.out(1.6)" }, .22);
+    tl.fromTo("#s8-name", { opacity: 0, y: 34, clipPath: "inset(100% 0% 0% 0%)" }, { opacity: 1, y: 0, clipPath: "inset(0% 0% 0% 0%)", duration: .85, ease: "power4.out" }, .72);
+    tl.fromTo("#s8-tag", { opacity: 0, y: 18 }, { opacity: 1, y: 0, duration: .65, ease: "power3.out" }, 4.1);
+    tl.fromTo("#s8-sub", { opacity: 0, y: 12 }, { opacity: 1, y: 0, duration: .5 }, 4.5);
+    tl.fromTo("#s8-qr", { opacity: 0, x: 24 }, { opacity: 1, x: 0, duration: .7, ease: "power3.out" }, 4.7);
+    tl.fromTo("#s8-track", { opacity: 0, y: 12 }, { opacity: 1, y: 0, duration: .6 }, 5.0);
+    tl.fromTo("#s8-rule", { opacity: 0, scaleX: 0 }, { opacity: 1, scaleX: 1, duration: .8, ease: "power2.out" }, 5.1);
+    tl.fromTo("#s8-c1", { opacity: 0, y: 18 }, { opacity: 1, y: 0, duration: .3 }, .37);
+    tl.fromTo("#s8-c2", { opacity: 0, y: 18 }, { opacity: 1, y: 0, duration: .3 }, 4.11);
+    window.__timelines["s8"] = tl;
+  </script>
+</template>

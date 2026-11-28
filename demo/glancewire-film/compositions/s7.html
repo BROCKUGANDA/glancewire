@@ -1,0 +1,110 @@
+<template>
+  <style>
+    @import url("assets/film.css");
+    #s7-telegram { left: 60px; top: 170px; width: 880px; height: 550px; z-index: 8; }
+    #s7-proof {
+      position: absolute; left: 1000px; top: 170px; width: 860px; height: 550px; z-index: 20;
+      padding: 32px 34px; border-radius: 16px;
+      background: rgba(8,20,15,.93); border: 1px solid rgba(131,229,180,.28);
+      box-shadow: 0 40px 120px rgba(0,0,0,.58);
+    }
+    #s7-proof h2 { font-size: 50px; margin-top: 14px; }
+    .s7-check { display: flex; gap: 13px; align-items: flex-start; margin-top: 18px; font-size: 20px; color: #c7d6cc; line-height: 1.4; }
+    .s7-check b { color: #83e5b4; }
+    #s7-pipe { position: absolute; inset: 0; }
+    .s7-pipe-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 22px; }
+    .s7-pipe-row .chip { font-size: 12px; padding: 10px 12px; }
+    .s7-arrow { color: #527d68; font-size: 22px; }
+    #s7-hub { position: absolute; inset: 0; }
+    #s7-hub .big { font-size: 86px; font-weight: 800; letter-spacing: -.05em; color: #83e5b4; margin-top: 20px; line-height: .9; }
+    #s7-hub .meta { margin-top: 20px; font-family: "JetBrains Mono", monospace; font-size: 14px; line-height: 2; color: #a9c6b6; }
+    #s7-hub .meta b { color: #f1f5f1; font-weight: 500; }
+    #s7-stats { position: absolute; left: 60px; right: 60px; top: 760px; display: flex; gap: 16px; z-index: 30; }
+    .s7-stat { flex: 1; padding: 20px 22px 18px; border: 1px solid rgba(131,229,180,.22); border-radius: 12px; background: rgba(10,23,18,.8); }
+    .s7-stat b { display: block; font-size: 42px; line-height: 1; letter-spacing: -.04em; color: #f1f5f1; }
+    .s7-stat span { display: block; margin-top: 8px; font-family: "JetBrains Mono", monospace; font-size: 11px; letter-spacing: .14em; color: #7ba790; text-transform: uppercase; }
+    #s7-proof .eyebrow { color: #e5c878; }
+  </style>
+
+  <div id="root" data-composition-id="s7" data-width="1920" data-height="1080">
+    <div class="grid"></div>
+    <div class="brand"><img src="assets/logo-signal.svg" alt="" /><div><div class="brand-name">GLANCEWIRE</div><div class="brand-sub">Signal Atlas · AI Azimara</div></div></div>
+    <div class="chapter"><b>05</b> / BUILT</div>
+
+    <div class="window" id="s7-telegram">
+      <div class="window-top"></div>
+      <img src="assets/screens/telegram.png" alt="Telegram Connections with real Bot API pairing and chat selection" />
+    </div>
+
+    <div id="s7-proof">
+      <div id="s7-tg">
+        <div class="eyebrow">Real integration</div>
+        <h2 class="display">Telegram Bot API.<br />Not a mock.</h2>
+        <div class="s7-check"><b>✓</b><span>Token verified with <b>getMe</b> before storage; AES-256-GCM at rest.</span></div>
+        <div class="s7-check"><b>✓</b><span>Chat discovery stores metadata first; content is ingested only after explicit opt-in.</span></div>
+        <div class="s7-check"><b>✓</b><span>Webhook secret authentication and long-poll with durable offsets.</span></div>
+        <div style="margin-top:26px;padding-top:18px;border-top:1px solid rgba(131,229,180,.14);display:flex;gap:10px;flex-wrap:wrap">
+          <span class="chip">SIMULATED IN THIS DEMO</span>
+          <span class="chip mono">same production pipeline</span>
+        </div>
+      </div>
+
+      <div id="s7-pipe">
+        <div class="eyebrow">Deterministic core</div>
+        <h2 class="display">The pipeline<br />is inspectable.</h2>
+        <div class="s7-pipe-row"><span class="chip">webhook</span><span class="chip">long-poll</span><span class="s7-arrow">→</span><span class="chip">normalize</span><span class="s7-arrow">→</span><span class="chip">dedupe</span><span class="s7-arrow">→</span><span class="chip">score</span><span class="s7-arrow">→</span><span class="chip">profile gate</span></div>
+        <div style="margin-top:30px;font-size:22px;line-height:1.5;color:#a9c6b6">Every signal stores its evidence and weighted reason. Every delivery records why it was delivered or suppressed.</div>
+        <div style="margin-top:28px;display:flex;gap:10px"><span class="chip mono">message_events</span><span class="chip mono">signal_evidence</span><span class="chip mono">notification_deliveries</span></div>
+      </div>
+
+      <div id="s7-hub">
+        <div class="eyebrow">Official Even Hub app</div>
+        <div class="big">SDK<br />0.0.16</div>
+        <div class="meta"><div>Manifest <b>app.json</b> · edition 202601</div><div>Package <b>glancewire-g2-1.0.0.ehpk</b></div><div>Entry <b>index.html + setup.html</b></div><div>Permissions <b>network · g2-microphone</b></div><div>Voice <b>G2 PCM · 16 kHz · S16LE mono</b></div></div>
+        <div style="margin-top:24px;display:flex;gap:10px"><span class="chip mono">evenhub pack</span><span class="chip">min app 2.2.10</span></div>
+      </div>
+    </div>
+
+    <div id="s7-stats">
+      <div class="s7-stat"><b>89</b><span>tests passing</span></div>
+      <div class="s7-stat"><b>0</b><span>typecheck errors</span></div>
+      <div class="s7-stat"><b>0</b><span>lint errors</span></div>
+      <div class="s7-stat"><b>PASS</b><span>production build</span></div>
+      <div class="s7-stat"><b>EHPK</b><span>official packer</span></div>
+    </div>
+
+    <div class="caption-wrap clip" data-start="0.37" data-duration="7.30" data-track-kind="captions">
+      <div class="caption-panel" id="s7-c1">A real Telegram Bot API client, not a mock.</div>
+    </div>
+    <div class="caption-wrap clip" data-start="7.85" data-duration="6.40" data-track-kind="captions">
+      <div class="caption-panel" id="s7-c2">Webhook and long-poll feed one deterministic pipeline.</div>
+    </div>
+    <div class="caption-wrap clip" data-start="14.42" data-duration="3.96" data-track-kind="captions">
+      <div class="caption-panel" id="s7-c3">Official Even Hub app. Packed and ready to install.</div>
+    </div>
+    <div class="caption-wrap clip" data-start="18.48" data-duration="5.78" data-track-kind="captions">
+      <div class="caption-panel" id="s7-c4">89 tests. Clean typecheck. Clean lint. Production build.</div>
+    </div>
+
+    <div class="grain"></div>
+    <div class="vignette"></div>
+  </div>
+
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    tl.fromTo("#s7-telegram", { opacity: 0, x: -30 }, { opacity: 1, x: 0, duration: .75, ease: "power3.out" }, .3);
+    tl.fromTo("#s7-tg", { opacity: 0, x: 24 }, { opacity: 1, x: 0, duration: .55, ease: "power3.out" }, .55);
+    tl.to("#s7-tg", { opacity: 0, x: -18, duration: .3 }, 7.82);
+    tl.fromTo("#s7-pipe", { opacity: 0, x: 24 }, { opacity: 1, x: 0, duration: .55, ease: "power3.out" }, 7.95);
+    tl.to("#s7-pipe", { opacity: 0, x: -18, duration: .3 }, 14.38);
+    tl.fromTo("#s7-hub", { opacity: 0, x: 24 }, { opacity: 1, x: 0, duration: .55, ease: "power3.out" }, 14.50);
+    tl.to("#s7-hub", { opacity: .25, duration: .35 }, 18.42);
+    tl.to("#s7-telegram", { opacity: .24, duration: .4 }, 18.42);
+    tl.fromTo("#s7-stats", { opacity: 0, y: 25 }, { opacity: 1, y: 0, duration: .55, ease: "power3.out" }, 18.55);
+    tl.fromTo("#s7-c1", { opacity: 0, y: 18 }, { opacity: 1, y: 0, duration: .3 }, .37);
+    tl.fromTo("#s7-c2", { opacity: 0, y: 18 }, { opacity: 1, y: 0, duration: .3 }, 7.85);
+    tl.fromTo("#s7-c3", { opacity: 0, y: 18 }, { opacity: 1, y: 0, duration: .3 }, 14.42);
+    tl.fromTo("#s7-c4", { opacity: 0, y: 18 }, { opacity: 1, y: 0, duration: .3 }, 18.48);
+    window.__timelines["s7"] = tl;
+  </script>
+</template>

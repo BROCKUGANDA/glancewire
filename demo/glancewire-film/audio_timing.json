@@ -1,0 +1,286 @@
+{
+  "voice": "en-US-AndrewNeural",
+  "duration": 160.322,
+  "scenes": [
+    {
+      "id": "s1",
+      "title": "Six messages",
+      "start": 0.7,
+      "duration": 8.122,
+      "beats": [
+        {
+          "id": "b01",
+          "caption": "6 messages.",
+          "text": "Six messages just landed.",
+          "start": 1.15,
+          "duration": 2.04,
+          "file": "assets/audio/beats/b01.mp3"
+        },
+        {
+          "id": "b02",
+          "caption": "4 claim urgency.",
+          "text": "Four claim to be urgent.",
+          "start": 3.45,
+          "duration": 1.872,
+          "file": "assets/audio/beats/b02.mp3"
+        },
+        {
+          "id": "b03",
+          "caption": "1 changes the day.",
+          "text": "One actually changes your day.",
+          "start": 5.582,
+          "duration": 2.04,
+          "file": "assets/audio/beats/b03.mp3"
+        }
+      ]
+    },
+    {
+      "id": "s2",
+      "title": "The feed problem",
+      "start": 9.372,
+      "duration": 13.298,
+      "beats": [
+        {
+          "id": "b04",
+          "caption": "Built for interruption.",
+          "text": "Phones were built for interruption.",
+          "start": 9.822,
+          "duration": 2.232,
+          "file": "assets/audio/beats/b04.mp3"
+        },
+        {
+          "id": "b05",
+          "caption": "A feed is not a filter.",
+          "text": "On a wearable, a feed becomes noise you cannot escape.",
+          "start": 12.314,
+          "duration": 2.64,
+          "file": "assets/audio/beats/b05.mp3"
+        },
+        {
+          "id": "b06",
+          "caption": "A signal layer for communication.",
+          "text": "GlanceWire turns communication into a signal layer. One thing that matters, then the action to handle it.",
+          "start": 15.214,
+          "duration": 6.456,
+          "file": "assets/audio/beats/b06.mp3"
+        }
+      ]
+    },
+    {
+      "id": "s3",
+      "title": "Glance",
+      "start": 23.22,
+      "duration": 29.326,
+      "beats": [
+        {
+          "id": "b07",
+          "caption": "Every signal carries its reason.",
+          "text": "This is the real product. Every signal is scored from zero to one hundred, with the reason attached.",
+          "start": 23.67,
+          "duration": 6.36,
+          "file": "assets/audio/beats/b07.mp3"
+        },
+        {
+          "id": "b08",
+          "caption": "Urgency. Request. Deadline. Sender.",
+          "text": "Urgency, an explicit request, deadline proximity, sender importance.",
+          "start": 30.29,
+          "duration": 5.04,
+          "file": "assets/audio/beats/b08.mp3"
+        },
+        {
+          "id": "b09",
+          "caption": "Profiles gate the glasses.",
+          "text": "Focus profiles decide what reaches the glasses. Sources, thresholds, quiet hours.",
+          "start": 35.59,
+          "duration": 6.336,
+          "file": "assets/audio/beats/b09.mp3"
+        },
+        {
+          "id": "b10",
+          "caption": "P83. Not a dashboard \u2014 a decision.",
+          "text": "Five active signals. Four urgent. The top one is a client incident at priority eighty-three. Not a dashboard. A decision.",
+          "start": 42.186,
+          "duration": 8.76,
+          "file": "assets/audio/beats/b10.mp3"
+        }
+      ]
+    },
+    {
+      "id": "s4",
+      "title": "Think",
+      "start": 53.096,
+      "duration": 22.05,
+      "beats": [
+        {
+          "id": "b11",
+          "caption": "Summaries stay source-linked.",
+          "text": "Open the thread and GlanceWire summarizes what was said. Decisions, open questions, contradictions, each linked to the source messages.",
+          "start": 53.546,
+          "duration": 8.928,
+          "file": "assets/audio/beats/b11.mp3"
+        },
+        {
+          "id": "b12",
+          "caption": "Commitments extracted automatically.",
+          "text": "The commitment radar extracts promises, approvals, meetings and deadlines.",
+          "start": 62.734,
+          "duration": 5.328,
+          "file": "assets/audio/beats/b12.mp3"
+        },
+        {
+          "id": "b13",
+          "caption": "Inferred dates stay labelled.",
+          "text": "Inferred dates stay labelled until you confirm them. Nothing is invented to fill the brief.",
+          "start": 68.322,
+          "duration": 5.424,
+          "file": "assets/audio/beats/b13.mp3"
+        }
+      ]
+    },
+    {
+      "id": "s5",
+      "title": "Act",
+      "start": 75.696,
+      "duration": 27.906,
+      "beats": [
+        {
+          "id": "b14",
+          "caption": "Draft in eight styles.",
+          "text": "When a reply is needed, draft one in eight styles. Edit it, shorten it, change the tone.",
+          "start": 76.146,
+          "duration": 6.288,
+          "file": "assets/audio/beats/b14.mp3"
+        },
+        {
+          "id": "b15",
+          "caption": "Nothing sends without confirmation.",
+          "text": "Nothing sends yet. Approval creates a confirmation request with a fifteen second window.",
+          "start": 82.694,
+          "duration": 5.736,
+          "file": "assets/audio/beats/b15.mp3"
+        },
+        {
+          "id": "b16",
+          "caption": "Press. Hold. Review. Send.",
+          "text": "On the glasses, press for the thread. Hold to draft. Press to review. Press to send.",
+          "start": 88.69,
+          "duration": 3.36,
+          "file": "assets/audio/beats/b16.mp3"
+        },
+        {
+          "id": "b17",
+          "caption": "One state machine. Two surfaces.",
+          "text": "The same reducer runs the simulator and the Even Hub app.",
+          "start": 92.31,
+          "duration": 3.624,
+          "file": "assets/audio/beats/b17.mp3"
+        },
+        {
+          "id": "b18",
+          "caption": "Permission. Consent. Audit.",
+          "text": "Every send is permission checked, consent checked, and audited. Replay is refused.",
+          "start": 96.194,
+          "duration": 5.808,
+          "file": "assets/audio/beats/b18.mp3"
+        }
+      ]
+    },
+    {
+      "id": "s6",
+      "title": "Trust",
+      "start": 104.152,
+      "duration": 18.994,
+      "beats": [
+        {
+          "id": "b19",
+          "caption": "Consent is enforced, not decorative.",
+          "text": "Privacy is not an afterthought. Revoke voice consent and speech processing stops immediately.",
+          "start": 104.602,
+          "duration": 6.384,
+          "file": "assets/audio/beats/b19.mp3"
+        },
+        {
+          "id": "b20",
+          "caption": "Export. Delete. Revoke.",
+          "text": "Revoke outbound consent and new sends are blocked. Export everything. Delete communication data safely.",
+          "start": 111.246,
+          "duration": 7.128,
+          "file": "assets/audio/beats/b20.mp3"
+        },
+        {
+          "id": "b21",
+          "caption": "Every action audited.",
+          "text": "The audit trail records every consequential action.",
+          "start": 118.634,
+          "duration": 3.312,
+          "file": "assets/audio/beats/b21.mp3"
+        }
+      ]
+    },
+    {
+      "id": "s7",
+      "title": "Built for G2",
+      "start": 123.696,
+      "duration": 25.254,
+      "beats": [
+        {
+          "id": "b22",
+          "caption": "Real Telegram Bot API.",
+          "text": "Under the hood, a real Telegram Bot API client with verified pairing and chat discovery before opt-in.",
+          "start": 124.146,
+          "duration": 7.224,
+          "file": "assets/audio/beats/b22.mp3"
+        },
+        {
+          "id": "b23",
+          "caption": "Deterministic pipeline.",
+          "text": "Webhook and long poll ingestion. A deterministic pipeline with deduplication and delivery gating.",
+          "start": 131.63,
+          "duration": 6.312,
+          "file": "assets/audio/beats/b23.mp3"
+        },
+        {
+          "id": "b24",
+          "caption": "Official Even Hub app. EHPK.",
+          "text": "An official Even Hub app, packaged and ready to install.",
+          "start": 138.202,
+          "duration": 3.792,
+          "file": "assets/audio/beats/b24.mp3"
+        },
+        {
+          "id": "b25",
+          "caption": "89 tests. Build verified.",
+          "text": "Eighty-nine tests. Clean typecheck. Clean lint. A production build.",
+          "start": 142.254,
+          "duration": 5.496,
+          "file": "assets/audio/beats/b25.mp3"
+        }
+      ]
+    },
+    {
+      "id": "s8",
+      "title": "GlanceWire",
+      "start": 149.5,
+      "duration": 9.622,
+      "beats": [
+        {
+          "id": "b26",
+          "caption": "GLANCE \u00b7 THINK \u00b7 ACT",
+          "text": "GlanceWire. Glance, think, act.",
+          "start": 149.95,
+          "duration": 3.48,
+          "file": "assets/audio/beats/b26.mp3"
+        },
+        {
+          "id": "b27",
+          "caption": "Your digital world. Only what matters.",
+          "text": "Your digital world, only what matters.",
+          "start": 153.69,
+          "duration": 2.832,
+          "file": "assets/audio/beats/b27.mp3"
+        }
+      ]
+    }
+  ]
+}

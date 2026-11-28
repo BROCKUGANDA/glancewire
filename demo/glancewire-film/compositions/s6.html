@@ -1,0 +1,81 @@
+<template>
+  <style>
+    @import url("assets/film.css");
+    #s6-privacy { position: absolute; left: 80px; top: 206px; width: 1152px; z-index: 10; }
+    #s6-privacy .window { position: relative; width: 1152px; height: 539px; }
+    #s6-privacy .kicker { margin-top: 18px; }
+    #s6-rights { position: absolute; left: 80px; top: 820px; display: flex; gap: 12px; z-index: 20; }
+    #s6-rights .chip { font-size: 13px; padding: 11px 16px; }
+    #s6-audit {
+      position: absolute; right: 70px; top: 196px; width: 760px; z-index: 30;
+      padding: 28px 30px 26px; border-radius: 16px;
+      background: rgba(8,20,15,.97); border: 1px solid rgba(131,229,180,.32);
+      box-shadow: 0 45px 130px rgba(0,0,0,.72);
+    }
+    .s6-row { display: flex; align-items: flex-start; gap: 16px; padding: 16px 0; border-bottom: 1px solid rgba(131,229,180,.12); }
+    .s6-row:last-child { border-bottom: 0; }
+    .s6-dot { width: 8px; height: 8px; border-radius: 50%; background: #83e5b4; margin-top: 8px; box-shadow: 0 0 14px rgba(131,229,180,.6); }
+    .s6-action { font-family: "JetBrains Mono", monospace; font-size: 12px; letter-spacing: .1em; color: #83e5b4; }
+    .s6-detail { margin-top: 4px; font-size: 17px; color: #c7d6cc; line-height: 1.35; }
+    .s6-time { margin-left: auto; font-family: "JetBrains Mono", monospace; font-size: 11px; color: #6f9d86; }
+    #s6-callout { position: absolute; left: 80px; top: 820px; display: flex; gap: 12px; z-index: 20; }
+    #s6-callout .chip { font-size: 13px; padding: 11px 16px; }
+  </style>
+
+  <div id="root" data-composition-id="s6" data-width="1920" data-height="1080">
+    <div class="grid"></div>
+    <div class="brand"><img src="assets/logo-signal.svg" alt="" /><div><div class="brand-name">GLANCEWIRE</div><div class="brand-sub">Signal Atlas · AI Azimara</div></div></div>
+    <div class="chapter"><b>04</b> / TRUST</div>
+
+    <div id="s6-privacy">
+      <div class="window">
+        <div class="window-top"></div>
+        <img src="assets/screens/privacy.png" alt="GlanceWire consent center and data rights" />
+      </div>
+      <div class="kicker">Consent state is read from the database, not a UI default.</div>
+    </div>
+
+    <div id="s6-callout"><span class="chip mono">voice consent → ASR blocked</span><span class="chip mono">outbound consent → send blocked</span></div>
+    <div id="s6-rights"><span class="chip mono">Export JSON</span><span class="chip mono">FK-safe delete</span><span class="chip mono">Retention window</span></div>
+
+    <div id="s6-audit">
+      <div style="position:relative">
+        <div class="eyebrow">Activity history</div>
+        <h2 class="display" style="font-size:48px;margin-top:12px">Every action<br />leaves a trace.</h2>
+        <div style="margin-top:22px">
+          <div class="s6-row"><span class="s6-dot"></span><div><div class="s6-action">ACTION.EXECUTED</div><div class="s6-detail">SEND_TELEGRAM_MESSAGE · simulator · externalRef recorded</div></div><span class="s6-time">3:13 PM</span></div>
+          <div class="s6-row"><span class="s6-dot"></span><div><div class="s6-action">ACTION.CONFIRMED</div><div class="s6-detail">Actor checked · 15-second window · replay refused</div></div><span class="s6-time">3:13 PM</span></div>
+          <div class="s6-row"><span class="s6-dot" style="background:#e5c878;box-shadow:0 0 14px rgba(229,200,120,.5)"></span><div><div class="s6-action" style="color:#e5c878">CONSENT.REVOKED</div><div class="s6-detail">voice_processing · active profile voice disabled</div></div><span class="s6-time">2:34 PM</span></div>
+          <div class="s6-row"><span class="s6-dot"></span><div><div class="s6-action">PRIVACY.DELETED_ALL</div><div class="s6-detail">Messages, signals, commitments, drafts, actions — retained audit</div></div><span class="s6-time">2:34 PM</span></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="caption-wrap clip" data-start="0.37" data-duration="6.45" data-track-kind="captions">
+      <div class="caption-panel" id="s6-c1">Privacy is enforced, not decorative.</div>
+    </div>
+    <div class="caption-wrap clip" data-start="7.01" data-duration="7.20" data-track-kind="captions">
+      <div class="caption-panel" id="s6-c2">Revoke consent. Export everything. Delete communication data safely.</div>
+    </div>
+    <div class="caption-wrap clip" data-start="14.40" data-duration="3.45" data-track-kind="captions">
+      <div class="caption-panel" id="s6-c3">Every consequential action is audited.</div>
+    </div>
+
+    <div class="grain"></div>
+    <div class="vignette"></div>
+  </div>
+
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    tl.fromTo("#s6-privacy", { opacity: 0, x: -28 }, { opacity: 1, x: 0, duration: .75, ease: "power3.out" }, .3);
+    tl.fromTo("#s6-callout", { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: .45 }, .95);
+    tl.to("#s6-callout", { opacity: 0, y: -10, duration: .3 }, 7.0);
+    tl.fromTo("#s6-rights", { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: .45 }, 7.05);
+    tl.to("#s6-privacy", { opacity: .32, filter: "blur(1.5px)", duration: .55, ease: "power2.inOut" }, 14.32);
+    tl.fromTo("#s6-audit", { opacity: 0, x: 46, scale: .985 }, { opacity: 1, x: 0, scale: 1, duration: .7, ease: "power3.out" }, 14.40);
+    tl.fromTo("#s6-c1", { opacity: 0, y: 18 }, { opacity: 1, y: 0, duration: .3 }, .37);
+    tl.fromTo("#s6-c2", { opacity: 0, y: 18 }, { opacity: 1, y: 0, duration: .3 }, 7.01);
+    tl.fromTo("#s6-c3", { opacity: 0, y: 18 }, { opacity: 1, y: 0, duration: .3 }, 14.40);
+    window.__timelines["s6"] = tl;
+  </script>
+</template>

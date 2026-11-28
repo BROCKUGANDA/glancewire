@@ -210,7 +210,8 @@ no gradients; the simulator mirrors that exactly. Reduced-motion preferences are
 | API documentation | `docs/api/API.md` |
 | Security documentation | `SECURITY.md` + `docs/security/THREAT-MODEL.md` |
 | Test report (real output) | `docs/testing/TEST-REPORT.md` |
-| Demo script (≤3 min video) | `docs/product/DEMO-SCRIPT.md` |
+| Demo video (2:40) | [release asset](https://github.com/BROCKUGANDA/glancewire/releases/download/v1.1.0/glancewire-demo-v1.0.0.mp4) · build notes in `docs/product/DEMO-VIDEO.md` |
+| Demo script | `docs/product/DEMO-SCRIPT.md` |
 | Packaged .ehpk | `dist/glancewire-g2-1.0.0.ehpk` via `scripts/package-ehpk.sh` (official SDK 0.0.16) |
 | Prioritized API feature requests | `docs/product/API-REQUESTS.md` |
 | Honest limitations | `docs/architecture/STATUS.md` |

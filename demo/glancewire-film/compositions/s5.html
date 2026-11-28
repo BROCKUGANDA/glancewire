@@ -1,0 +1,149 @@
+<template>
+  <style>
+    @import url("assets/film.css");
+    #s5-reply { position: absolute; inset: 0; z-index: 5; }
+    #s5-window { left: 58px; top: 160px; width: 1120px; height: 700px; }
+    #s5-styles { position: absolute; right: 76px; top: 188px; width: 600px; }
+    #s5-styles h2 { font-size: 56px; margin-top: 16px; }
+    #s5-stylegrid { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 30px; }
+    #s5-stylegrid .chip { padding: 11px 14px; font-size: 12px; }
+    #s5-stylegrid .chip.active { background: rgba(131,229,180,.16); color: #b1ffd4; border-color: rgba(131,229,180,.55); }
+    #s5-note { margin-top: 30px; font-size: 22px; line-height: 1.5; color: #a9c6b6; }
+    #s5-confirm {
+      position: absolute; left: 930px; top: 566px; width: 830px; z-index: 40;
+      padding: 28px 30px 26px; border-radius: 16px;
+      background: rgba(8,20,15,.98); border: 1px solid rgba(229,200,120,.55);
+      box-shadow: 0 40px 120px rgba(0,0,0,.7);
+    }
+    #s5-confirm .remaining { font-family: "JetBrains Mono", monospace; font-size: 13px; letter-spacing: .15em; color: #e5c878; text-transform: uppercase; }
+    #s5-confirm h3 { margin-top: 9px; font-size: 34px; letter-spacing: -.02em; }
+    #s5-confirm .action { margin-top: 12px; font-family: "JetBrains Mono", monospace; font-size: 12px; color: #7ba790; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    #s5-confirm .snippet { margin-top: 20px; padding: 15px 18px; background: rgba(16,35,27,.8); border-left: 3px solid #83e5b4; font-size: 20px; line-height: 1.4; color: #dbe7df; }
+    #s5-confirm .buttons { display: flex; gap: 10px; margin-top: 22px; }
+    #s5-confirm .btn { padding: 11px 18px; border-radius: 8px; font-size: 14px; font-weight: 700; }
+    #s5-confirm .btn.primary { background: #83e5b4; color: #07110e; }
+    #s5-confirm .btn.ghost { border: 1px solid rgba(131,229,180,.3); color: #a9c6b6; }
+    #s5-g2 { position: absolute; inset: 0; z-index: 10; }
+    #s5-device { position: absolute; left: 430px; top: 214px; width: 1050px; }
+    #s5-frames { position: relative; }
+    #s5-frames img { position: absolute; inset: 0; width: 100%; border-radius: 10px; }
+    #s5-frames img:first-child { position: relative; }
+    #s5-rail { position: absolute; right: 84px; top: 250px; width: 300px; }
+    .s5-step { display: flex; align-items: center; gap: 16px; padding: 18px 0; border-bottom: 1px solid rgba(131,229,180,.12); font-family: "JetBrains Mono", monospace; font-size: 15px; letter-spacing: .14em; color: #6f9d86; text-transform: uppercase; }
+    .s5-step b { width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; border: 1px solid rgba(131,229,180,.22); border-radius: 50%; font-size: 14px; font-weight: 500; }
+    .s5-step.active { color: #b1ffd4; }
+    .s5-step.active b { border-color: #83e5b4; background: rgba(131,229,180,.15); }
+    #s5-badges { display: flex; gap: 12px; margin-top: 28px; }
+    #s5-security { position: absolute; left: 430px; top: 836px; display: flex; gap: 12px; z-index: 20; }
+    #s5-security .chip { font-size: 13px; padding: 11px 16px; }
+    #s5-g2-label { position: absolute; left: 430px; top: 798px; font-family: "JetBrains Mono", monospace; font-size: 12px; letter-spacing: .14em; color: #7ba790; text-transform: uppercase; }
+  </style>
+
+  <div id="root" data-composition-id="s5" data-width="1920" data-height="1080">
+    <div class="grid"></div>
+    <div class="brand"><img src="assets/logo-signal.svg" alt="" /><div><div class="brand-name">GLANCEWIRE</div><div class="brand-sub">Signal Atlas · AI Azimara</div></div></div>
+    <div class="chapter"><b>03</b> / ACT</div>
+
+    <div id="s5-reply">
+      <div class="window" id="s5-window">
+        <div class="window-top"></div>
+        <img src="assets/screens/reply-draft.png" alt="Reply Studio with a generated draft" />
+      </div>
+      <div id="s5-styles">
+        <div class="eyebrow">Reply studio</div>
+        <h2 class="display">Eight styles.<br />Your words.</h2>
+        <div id="s5-stylegrid">
+          <span class="chip active">Concise</span><span class="chip">Professional</span>
+          <span class="chip">Friendly</span><span class="chip">Direct</span>
+          <span class="chip">Acknowledgment</span><span class="chip">Clarification</span>
+          <span class="chip">Decline</span><span class="chip">Custom</span>
+        </div>
+        <div id="s5-note">Shorten it. Change the tone. Edit by text or voice. The draft remains a proposal.</div>
+      </div>
+    </div>
+
+    <div id="s5-confirm">
+      <div class="remaining">Confirmation required — 14s remaining</div>
+      <h3>Nothing sends yet.</h3>
+      <div class="action">ACTION CMX0D… → telegram:-1009001001</div>
+      <div class="snippet">“Got it — URGENT: the demo tenant is down for the pilot client…”</div>
+      <div class="buttons"><span class="btn primary">Confirm &amp; send</span><span class="btn ghost">Cancel</span></div>
+      <div style="margin-top:16px;font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:.12em;color:#7ba790;text-transform:uppercase">15-second window · permissions re-checked · replay refused</div>
+    </div>
+
+    <div id="s5-g2">
+      <div id="s5-device" class="device">
+        <div class="device-label"><span>Even Realities G2</span><span>simulator + hardware contract</span></div>
+        <div id="s5-frames">
+          <img id="s5-f1" src="assets/g2/g2-2-detail.png" alt="G2 signal detail" />
+          <img id="s5-f2" src="assets/g2/g2-3-summary.png" alt="G2 thread summary" />
+          <img id="s5-f3" src="assets/g2/g2-4-confirm.png" alt="G2 confirmation screen" />
+          <img id="s5-f4" src="assets/g2/g2-5-done.png" alt="G2 sent confirmation" />
+        </div>
+      </div>
+      <div id="s5-rail">
+        <div class="eyebrow" style="margin-bottom:16px">Gesture path</div>
+        <div class="s5-step" id="s5-step1"><b>01</b> Press</div>
+        <div class="s5-step" id="s5-step2"><b>02</b> Hold</div>
+        <div class="s5-step" id="s5-step3"><b>03</b> Review</div>
+        <div class="s5-step" id="s5-step4"><b>04</b> Send</div>
+        <div id="s5-badges"><span class="chip mono">one reducer</span><span class="chip">two surfaces</span></div>
+      </div>
+      <div id="s5-g2-label">Press. Hold. Review. Send.</div>
+      <div id="s5-security"><span class="chip mono">permission</span><span class="chip mono">consent</span><span class="chip mono">audit</span><span class="chip">replay refused</span></div>
+    </div>
+
+    <div class="caption-wrap clip" data-start="0.37" data-duration="6.46" data-track-kind="captions">
+      <div class="caption-panel" id="s5-c1">Draft in eight styles. Edit, shorten, change the tone.</div>
+    </div>
+    <div class="caption-wrap clip" data-start="6.91" data-duration="5.92" data-track-kind="captions">
+      <div class="caption-panel" id="s5-c2">Nothing sends without an explicit, time-boxed confirmation.</div>
+    </div>
+    <div class="caption-wrap clip" data-start="12.90" data-duration="3.55" data-track-kind="captions">
+      <div class="caption-panel" id="s5-c3">Press. Hold. Review. Send.</div>
+    </div>
+    <div class="caption-wrap clip" data-start="16.52" data-duration="3.86" data-track-kind="captions">
+      <div class="caption-panel" id="s5-c4">One reducer. The simulator and the Even Hub app.</div>
+    </div>
+    <div class="caption-wrap clip" data-start="20.40" data-duration="5.96" data-track-kind="captions">
+      <div class="caption-panel" id="s5-c5">Permission-checked. Consent-checked. Audited. Replay refused.</div>
+    </div>
+
+    <div class="grain"></div>
+    <div class="vignette"></div>
+  </div>
+
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    tl.fromTo("#s5-window", { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: .75, ease: "power3.out" }, .3);
+    tl.fromTo("#s5-styles", { opacity: 0, x: 28 }, { opacity: 1, x: 0, duration: .6, ease: "power3.out" }, .55);
+    tl.fromTo("#s5-stylegrid .chip", { opacity: 0, y: 10 }, { opacity: 1, y: 0, duration: .28, stagger: .055 }, 1.0);
+    tl.fromTo("#s5-confirm", { opacity: 0, y: 26, scale: .98 }, { opacity: 1, y: 0, scale: 1, duration: .55, ease: "power3.out" }, 6.98);
+    tl.to("#s5-window", { opacity: .18, filter: "blur(2px)", duration: .45 }, 6.92);
+    tl.to("#s5-styles", { opacity: .2, duration: .4 }, 6.92);
+    tl.to("#s5-confirm", { opacity: 0, y: -14, duration: .32, ease: "power2.in" }, 12.80);
+    tl.to("#s5-reply", { opacity: 0, duration: .45, ease: "power2.in" }, 12.82);
+    tl.fromTo("#s5-g2", { opacity: 0, y: 22 }, { opacity: 1, y: 0, duration: .6, ease: "power3.out" }, 12.95);
+    tl.fromTo("#s5-f2, #s5-f3, #s5-f4", { opacity: 0 }, { opacity: 0, duration: .01 }, 0);
+    tl.to("#s5-f1", { opacity: 0, duration: .18 }, 13.82);
+    tl.fromTo("#s5-f2", { opacity: 0 }, { opacity: 1, duration: .22 }, 13.95);
+    tl.to("#s5-f2", { opacity: 0, duration: .18 }, 14.90);
+    tl.fromTo("#s5-f3", { opacity: 0 }, { opacity: 1, duration: .22 }, 15.03);
+    tl.to("#s5-f3", { opacity: 0, duration: .18 }, 16.92);
+    tl.fromTo("#s5-f4", { opacity: 0 }, { opacity: 1, duration: .22 }, 17.05);
+    tl.to("#s5-step1", { color: "#b1ffd4", duration: .25 }, 12.98);
+    tl.to("#s5-step1", { color: "#6f9d86", duration: .25 }, 13.85);
+    tl.to("#s5-step2", { color: "#b1ffd4", duration: .25 }, 13.95);
+    tl.to("#s5-step2", { color: "#6f9d86", duration: .25 }, 14.95);
+    tl.to("#s5-step3", { color: "#b1ffd4", duration: .25 }, 15.05);
+    tl.to("#s5-step3", { color: "#6f9d86", duration: .25 }, 16.92);
+    tl.to("#s5-step4", { color: "#b1ffd4", duration: .3 }, 17.0);
+    tl.fromTo("#s5-security", { opacity: 0, y: 16 }, { opacity: 1, y: 0, duration: .5 }, 20.52);
+    tl.fromTo("#s5-c1", { opacity: 0, y: 18 }, { opacity: 1, y: 0, duration: .3 }, .37);
+    tl.fromTo("#s5-c2", { opacity: 0, y: 18 }, { opacity: 1, y: 0, duration: .3 }, 6.91);
+    tl.fromTo("#s5-c3", { opacity: 0, y: 18 }, { opacity: 1, y: 0, duration: .3 }, 12.90);
+    tl.fromTo("#s5-c4", { opacity: 0, y: 18 }, { opacity: 1, y: 0, duration: .3 }, 16.52);
+    tl.fromTo("#s5-c5", { opacity: 0, y: 18 }, { opacity: 1, y: 0, duration: .3 }, 20.40);
+    window.__timelines["s5"] = tl;
+  </script>
+</template>

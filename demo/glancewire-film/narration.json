@@ -1,0 +1,90 @@
+{
+  "voice": "en-US-AndrewNeural",
+  "rate": "-5%",
+  "pitch": "-2Hz",
+  "scenes": [
+    {
+      "id": "s1",
+      "title": "Six messages",
+      "tail": 1.2,
+      "beats": [
+        { "id": "b01", "caption": "6 messages.", "text": "Six messages just landed." },
+        { "id": "b02", "caption": "4 claim urgency.", "text": "Four claim to be urgent." },
+        { "id": "b03", "caption": "1 changes the day.", "text": "One actually changes your day." }
+      ]
+    },
+    {
+      "id": "s2",
+      "title": "The feed problem",
+      "tail": 1.0,
+      "beats": [
+        { "id": "b04", "caption": "Built for interruption.", "text": "Phones were built for interruption." },
+        { "id": "b05", "caption": "A feed is not a filter.", "text": "On a wearable, a feed becomes noise you cannot escape." },
+        { "id": "b06", "caption": "A signal layer for communication.", "text": "GlanceWire turns communication into a signal layer. One thing that matters, then the action to handle it." }
+      ]
+    },
+    {
+      "id": "s3",
+      "title": "Glance",
+      "tail": 1.6,
+      "beats": [
+        { "id": "b07", "caption": "Every signal carries its reason.", "text": "This is the real product. Every signal is scored from zero to one hundred, with the reason attached." },
+        { "id": "b08", "caption": "Urgency. Request. Deadline. Sender.", "text": "Urgency, an explicit request, deadline proximity, sender importance." },
+        { "id": "b09", "caption": "Profiles gate the glasses.", "text": "Focus profiles decide what reaches the glasses. Sources, thresholds, quiet hours." },
+        { "id": "b10", "caption": "P83. Not a dashboard — a decision.", "text": "Five active signals. Four urgent. The top one is a client incident at priority eighty-three. Not a dashboard. A decision." }
+      ]
+    },
+    {
+      "id": "s4",
+      "title": "Think",
+      "tail": 1.4,
+      "beats": [
+        { "id": "b11", "caption": "Summaries stay source-linked.", "text": "Open the thread and GlanceWire summarizes what was said. Decisions, open questions, contradictions, each linked to the source messages." },
+        { "id": "b12", "caption": "Commitments extracted automatically.", "text": "The commitment radar extracts promises, approvals, meetings and deadlines." },
+        { "id": "b13", "caption": "Inferred dates stay labelled.", "text": "Inferred dates stay labelled until you confirm them. Nothing is invented to fill the brief." }
+      ]
+    },
+    {
+      "id": "s5",
+      "title": "Act",
+      "tail": 1.6,
+      "beats": [
+        { "id": "b14", "caption": "Draft in eight styles.", "text": "When a reply is needed, draft one in eight styles. Edit it, shorten it, change the tone." },
+        { "id": "b15", "caption": "Nothing sends without confirmation.", "text": "Nothing sends yet. Approval creates a confirmation request with a fifteen second window." },
+        { "id": "b16", "caption": "Press. Hold. Review. Send.", "text": "On the glasses, press for the thread. Hold to draft. Press to review. Press to send." },
+        { "id": "b17", "caption": "One state machine. Two surfaces.", "text": "The same reducer runs the simulator and the Even Hub app." },
+        { "id": "b18", "caption": "Permission. Consent. Audit.", "text": "Every send is permission checked, consent checked, and audited. Replay is refused." }
+      ]
+    },
+    {
+      "id": "s6",
+      "title": "Trust",
+      "tail": 1.2,
+      "beats": [
+        { "id": "b19", "caption": "Consent is enforced, not decorative.", "text": "Privacy is not an afterthought. Revoke voice consent and speech processing stops immediately." },
+        { "id": "b20", "caption": "Export. Delete. Revoke.", "text": "Revoke outbound consent and new sends are blocked. Export everything. Delete communication data safely." },
+        { "id": "b21", "caption": "Every action audited.", "text": "The audit trail records every consequential action." }
+      ]
+    },
+    {
+      "id": "s7",
+      "title": "Built for G2",
+      "tail": 1.2,
+      "beats": [
+        { "id": "b22", "caption": "Real Telegram Bot API.", "text": "Under the hood, a real Telegram Bot API client with verified pairing and chat discovery before opt-in." },
+        { "id": "b23", "caption": "Deterministic pipeline.", "text": "Webhook and long poll ingestion. A deterministic pipeline with deduplication and delivery gating." },
+        { "id": "b24", "caption": "Official Even Hub app. EHPK.", "text": "An official Even Hub app, packaged and ready to install." },
+        { "id": "b25", "caption": "89 tests. Build verified.", "text": "Eighty-nine tests. Clean typecheck. Clean lint. A production build." }
+      ]
+    },
+    {
+      "id": "s8",
+      "title": "GlanceWire",
+      "tail": 2.6,
+      "beats": [
+        { "id": "b26", "caption": "GLANCE · THINK · ACT", "text": "GlanceWire. Glance, think, act." },
+        { "id": "b27", "caption": "Your digital world. Only what matters.", "text": "Your digital world, only what matters." }
+      ]
+    }
+  ]
+}

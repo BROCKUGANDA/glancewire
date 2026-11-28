@@ -60,3 +60,13 @@ db/
 apps/g2-app/dist/
 apps/g2-app/node_modules/
 .tmp/
+
+# Demo film generated media / render artifacts
+demo/glancewire-film/node_modules/
+demo/glancewire-film/.hyperframes/
+demo/glancewire-film/renders/
+demo/glancewire-film/assets/audio/*.wav
+demo/glancewire-film/assets/audio/beats/
+download/glancewire-demo-*.mp4
+demo/glancewire-film/AGENTS.md
+demo/glancewire-film/CLAUDE.md

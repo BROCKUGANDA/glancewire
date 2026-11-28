@@ -1,0 +1,106 @@
+<template>
+  <style>
+    @import url("assets/film.css");
+    #s1-copy { position: absolute; left: 96px; top: 236px; width: 900px; z-index: 20; }
+    .s1-row { display: flex; align-items: baseline; gap: 30px; height: 148px; }
+    .s1-num {
+      width: 128px;
+      font-weight: 800;
+      font-size: 136px;
+      line-height: .9;
+      letter-spacing: -.06em;
+      color: #f1f5f1;
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+    .s1-row.muted .s1-num { color: #b7c9be; }
+    .s1-row.warn .s1-num { color: #e5c878; }
+    .s1-row.hot .s1-num { color: #83e5b4; text-shadow: 0 0 40px rgba(131,229,180,.26); }
+    .s1-text { font-size: 44px; font-weight: 600; letter-spacing: -.02em; color: #dbe7df; }
+    .s1-text em { display: block; font-style: normal; font-size: 19px; font-weight: 400; color: #8fb9a3; margin-top: 7px; letter-spacing: .02em; }
+    #s1-device { position: absolute; left: 1110px; top: 258px; width: 710px; z-index: 15; }
+    #s1-orb {
+      position: absolute; left: 1010px; top: 158px; width: 900px; height: 900px;
+      border: 1px solid rgba(131,229,180,.10); border-radius: 50%;
+      box-shadow: inset 0 0 80px rgba(131,229,180,.025);
+    }
+    #s1-orb2 {
+      position: absolute; left: 1130px; top: 278px; width: 660px; height: 660px;
+      border: 1px dashed rgba(131,229,180,.09); border-radius: 50%;
+    }
+    #s1-glow {
+      position: absolute; left: 960px; top: 170px; width: 1000px; height: 740px;
+      background: radial-gradient(ellipse at center, rgba(131,229,180,.16), transparent 62%);
+      filter: blur(8px);
+    }
+    #s1-footer {
+      position: absolute; left: 96px; bottom: 128px;
+      font-family: "JetBrains Mono", monospace; font-size: 12px; letter-spacing: .18em;
+      color: #6f9d86; text-transform: uppercase; display: flex; gap: 28px;
+    }
+    #s1-footer b { color: #b1ffd4; font-weight: 500; }
+  </style>
+
+  <div id="root" data-composition-id="s1" data-width="1920" data-height="1080">
+    <div class="grid"></div>
+    <div id="s1-glow"></div>
+    <div id="s1-orb"></div>
+    <div id="s1-orb2"></div>
+
+    <div class="brand" id="s1-brand">
+      <img src="assets/logo-signal.svg" alt="" />
+      <div><div class="brand-name">GLANCEWIRE</div><div class="brand-sub">Signal Atlas · AI Azimara</div></div>
+    </div>
+    <div class="chapter" id="s1-chapter"><b>00</b> / A GLANCE</div>
+
+    <div id="s1-copy">
+      <div class="eyebrow" id="s1-eyebrow">Communication intelligence for Even G2</div>
+      <div style="height:34px"></div>
+      <div class="s1-row muted" id="s1-r1"><div class="s1-num">6</div><div class="s1-text">messages<em>just landed</em></div></div>
+      <div class="s1-row warn" id="s1-r2"><div class="s1-num">4</div><div class="s1-text">claim urgency<em>most of them are noise</em></div></div>
+      <div class="s1-row hot" id="s1-r3"><div class="s1-num">1</div><div class="s1-text">changes the day<em>the signal</em></div></div>
+    </div>
+
+    <div id="s1-device" class="device">
+      <div class="device-label"><span>Even Realities G2</span><span>576 × 288</span></div>
+      <img src="assets/g2/g2-1-count.png" alt="GlanceWire on G2 showing five prioritized signals" />
+      <div style="display:flex;justify-content:space-between;padding:13px 4px 0;font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:.15em;color:#6f9d86;text-transform:uppercase">
+        <span>Monochrome</span><span style="color:#83e5b4">One decision at a time</span>
+      </div>
+    </div>
+
+    <div id="s1-footer"><span><b>Glance</b> prioritize</span><span><b>Think</b> reason</span><span><b>Act</b> confirm</span></div>
+
+    <div class="caption-wrap clip" data-start="1.07" data-duration="2.32" data-track-kind="captions">
+      <div class="caption-panel" id="s1-c1">Six messages just landed.</div>
+    </div>
+    <div class="caption-wrap clip" data-start="3.37" data-duration="2.14" data-track-kind="captions">
+      <div class="caption-panel" id="s1-c2">Four claim to be urgent.</div>
+    </div>
+    <div class="caption-wrap clip" data-start="5.50" data-duration="2.34" data-track-kind="captions">
+      <div class="caption-panel" id="s1-c3">One actually changes your day.</div>
+    </div>
+
+    <div class="grain"></div>
+    <div class="vignette"></div>
+  </div>
+
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    tl.fromTo("#s1-chapter", { opacity: 0 }, { opacity: 1, duration: .4 }, .3);
+    tl.fromTo("#s1-eyebrow", { opacity: 0, y: 18 }, { opacity: 1, y: 0, duration: .6, ease: "power3.out" }, .35);
+    tl.fromTo("#s1-r1", { opacity: 0, x: -44, filter: "blur(7px)" }, { opacity: 1, x: 0, filter: "blur(0px)", duration: .55, ease: "power3.out" }, 1.0);
+    tl.fromTo("#s1-r2", { opacity: 0, x: -44, filter: "blur(7px)" }, { opacity: 1, x: 0, filter: "blur(0px)", duration: .55, ease: "power3.out" }, 3.3);
+    tl.fromTo("#s1-r3", { opacity: 0, x: -44, filter: "blur(7px)" }, { opacity: 1, x: 0, filter: "blur(0px)", duration: .6, ease: "power3.out" }, 5.42);
+    tl.fromTo("#s1-device", { opacity: 0, x: 78, scale: .94 }, { opacity: 1, x: 0, scale: 1, duration: 1.0, ease: "power3.out" }, .72);
+    tl.to("#s1-device", { y: -18, duration: 7.0, ease: "sine.inOut" }, 1.7);
+    tl.fromTo("#s1-orb", { opacity: 0, scale: .92 }, { opacity: 1, scale: 1, duration: 1.2, ease: "power2.out" }, .5);
+    tl.to("#s1-orb2", { rotation: 42, duration: 8.0, ease: "none" }, .5);
+    tl.fromTo("#s1-glow", { opacity: 0 }, { opacity: .9, duration: 1.2, ease: "power2.out" }, 5.2);
+    tl.fromTo("#s1-footer", { opacity: 0, y: 10 }, { opacity: 1, y: 0, duration: .6 }, 1.4);
+    tl.fromTo("#s1-c1", { opacity: 0, y: 20 }, { opacity: 1, y: 0, duration: .3 }, 1.07);
+    tl.fromTo("#s1-c2", { opacity: 0, y: 20 }, { opacity: 1, y: 0, duration: .3 }, 3.37);
+    tl.fromTo("#s1-c3", { opacity: 0, y: 20 }, { opacity: 1, y: 0, duration: .3 }, 5.50);
+    window.__timelines["s1"] = tl;
+  </script>
+</template>
