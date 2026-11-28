@@ -20,22 +20,17 @@ app, and explicit consent/audit controls.
 
 ## Repository publication
 
-The current tree is ready for `main`. Publish with:
+Published: **https://github.com/BROCKUGANDA/glancewire** · tag **v1.0.0**
 
-```bash
-git remote add origin git@github.com:BROCKUGANDA/glancewire.git
-git push -u origin main
-```
-
-The repository is public and MIT-licensed. `.env` is ignored; `.env.example` contains placeholders
-only. Bot tokens exist only as AES-256-GCM ciphertext inside the local SQLite database, which is
-ignored. No API keys are bundled into the `.ehpk`.
+The repository is public and MIT-licensed. `.env` is untracked and ignored; `.env.example` contains
+placeholders only. Bot tokens exist only as AES-256-GCM ciphertext inside the local SQLite database,
+which is ignored. No API keys are bundled into the `.ehpk`.
 
 ## Deliverable index
 
 | # | Deliverable | Path |
 | --- | --- | --- |
-| 1 | Public GitHub repository | this repo |
+| 1 | Public GitHub repository | https://github.com/BROCKUGANDA/glancewire |
 | 2 | Complete README | `README.md` |
 | 3 | Architecture diagram | `README.md` §2 + `docs/architecture/ARCHITECTURE.md` |
 | 4 | Product overview | `docs/product/PRODUCT.md` |
@@ -47,7 +42,7 @@ ignored. No API keys are bundled into the `.ehpk`.
 | 10 | Test report (real output) | `docs/testing/TEST-REPORT.md` |
 | 11 | Demo script | `docs/product/DEMO-SCRIPT.md` |
 | 12 | Demo video (≤3 min) | external recording step |
-| 13 | Packaged .ehpk | `dist/glancewire-g2-1.0.0.ehpk` |
+| 13 | Packaged .ehpk | `dist/glancewire-g2-1.0.0.ehpk` + release asset `v1.0.0` |
 | 14 | API feature requests (5) | `docs/product/API-REQUESTS.md` |
 | 15 | Honest limitations | `docs/architecture/STATUS.md` + in-app Help |
 
