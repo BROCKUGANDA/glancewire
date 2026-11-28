@@ -1,0 +1,51 @@
+# GLANCEWIRE — production-local stack (app + PostgreSQL)
+# The sandbox demo runs SQLite in-process; this compose file is the documented
+# production-parity path.
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: glancewire
+      POSTGRES_PASSWORD: glancewire-dev-only
+      POSTGRES_DB: glancewire
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ../database/postgres/schema.sql:/docker-entrypoint-initdb.d/10-schema.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U glancewire"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    ports:
+      - "5432:5432"
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "6379:6379"
+    volumes:
+      - redisdata:/data
+
+  app:
+    build:
+      context: ../..
+      dockerfile: infrastructure/docker/Dockerfile
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgres://glancewire:glancewire-dev-only@db:5432/glancewire
+      REDIS_URL: redis://redis:6379
+      GLANCEWIRE_APP_SECRET: ${GLANCEWIRE_APP_SECRET:?set GLANCEWIRE_APP_SECRET (openssl rand -base64 48)}
+      TELEGRAM_API_BASE: https://api.telegram.org
+      GLANCEWIRE_SIMULATOR_ENABLED: "false"
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "3000:3000"
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+  redisdata:

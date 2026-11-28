@@ -1,0 +1,12 @@
+{
+  "packageName": "dev.azimara.glancewire",
+  "appName": "GLANCEWIRE",
+  "versionCode": 1,
+  "versionName": "1.0.0",
+  "minSystemVersion": "2.2.0",
+  "targetSystemVersion": "2.2.0",
+  "appType": 8,
+  "displayContainerType": 8,
+  "description": "Your digital world. Only what matters. Prioritized communication intelligence for Even Realities G2.",
+  "developer": "AI Azimara"
+}

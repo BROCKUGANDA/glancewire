@@ -1,0 +1,482 @@
+// GLANCEWIRE — Core data model
+// Sandbox runtime: SQLite (Prisma). Production parity schema for PostgreSQL lives in
+// infrastructure/database/postgres/*.sql — SQLite `String` columns that hold JSON are
+// mapped to JSONB there, with identical constraints and indexes.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// ─────────────────────────── Identity & access ───────────────────────────
+
+model Tenant {
+  id        String   @id @default(cuid())
+  name      String
+  slug      String   @unique
+  createdAt DateTime @default(now())
+
+  users        User[]
+  sessions     Session[]
+  devices      Device[]
+  integrations Integration[]
+}
+
+model User {
+  id          String   @id @default(cuid())
+  tenantId    String
+  email       String
+  displayName String
+  role        String   @default("operator") // operator | admin
+  timezone    String   @default("UTC")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  tenant        Tenant            @relation(fields: [tenantId], references: [id])
+  preferences   UserPreferences?
+  focusProfiles FocusProfile[]
+  sessions      Session[]
+  devices       Device[]
+  consents      ConsentRecord[]
+  actionReqs    ActionRequest[]
+
+  @@unique([tenantId, email])
+  @@index([tenantId])
+}
+
+model Device {
+  id              String    @id @default(cuid())
+  tenantId        String
+  userId          String
+  kind            String // G2 | COMPANION
+  name            String
+  status          String    @default("OFFLINE") // ONLINE | OFFLINE | PAIRING | REVOKED
+  pairingCode     String?
+  pairingExpiresAt DateTime?
+  pairedAt        DateTime?
+  lastSeenAt      DateTime?
+  firmwareVersion String?
+  createdAt       DateTime  @default(now())
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+  user   User   @relation(fields: [userId], references: [id])
+
+  deliveries NotificationDelivery[]
+
+  @@index([tenantId, userId])
+  @@index([tenantId, status])
+}
+
+model Session {
+  id        String    @id @default(cuid())
+  tenantId  String
+  userId    String
+  deviceId  String?
+  kind      String // OPERATOR | DEVICE
+  tokenHash String    @unique // SHA-256 of bearer token
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime  @default(now())
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+  user   User   @relation(fields: [userId], references: [id])
+
+  @@index([tenantId, userId])
+  @@index([expiresAt])
+}
+
+// ─────────────────────────── Integrations ───────────────────────────
+
+model Integration {
+  id          String    @id @default(cuid())
+  tenantId    String
+  userId      String
+  provider    String // TELEGRAM | SIMULATOR
+  status      String    @default("PENDING") // PENDING | CONNECTED | DEGRADED | DISCONNECTED | REVOKED
+  displayName String
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  tenant       Tenant                 @relation(fields: [tenantId], references: [id])
+  permissions  IntegrationPermission[]
+  telegramConn TelegramConnection?
+  conversations Conversation[]
+
+  @@unique([tenantId, provider, displayName])
+  @@index([tenantId, status])
+}
+
+model IntegrationPermission {
+  id            String    @id @default(cuid())
+  integrationId String
+  scope         String // e.g. telegram:read_chats, telegram:send_messages, telegram:webhook
+  grantedAt     DateTime  @default(now())
+  revokedAt     DateTime?
+
+  integration Integration @relation(fields: [integrationId], references: [id])
+
+  @@unique([integrationId, scope])
+}
+
+model TelegramConnection {
+  id                String    @id @default(cuid())
+  tenantId          String
+  integrationId     String    @unique
+  botId             String?
+  botUsername       String?
+  botFirstName      String?
+  // Token ciphertext (AES-256-GCM) — never the raw token.
+  tokenCiphertext   String?
+  tokenFingerprint  String? // last 4 chars for UI display only
+  mode              String    @default("OFF") // WEBHOOK | LONGPOLL | OFF
+  webhookSecret     String? // HMAC secret sent/validated on every webhook delivery
+  healthStatus      String    @default("UNKNOWN") // HEALTHY | DEGRADED | UNREACHABLE | INVALID_TOKEN | UNKNOWN
+  healthDetail      String?
+  lastHealthCheckAt DateTime?
+  telegramOffset    Int       @default(0)
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  integration Integration @relation(fields: [integrationId], references: [id])
+  chats       TelegramChat[]
+
+  @@index([tenantId])
+}
+
+model TelegramChat {
+  id             String    @id @default(cuid())
+  tenantId       String
+  connectionId   String
+  telegramChatId String
+  title          String?
+  type           String // PRIVATE | GROUP | CHANNEL
+  memberStatus   String? // e.g. administrator, member — as reported by Telegram
+  selected       Boolean   @default(false) // explicit opt-in: only selected chats are ingested
+  lastSyncedAt   DateTime?
+  createdAt      DateTime  @default(now())
+
+  connection TelegramConnection @relation(fields: [connectionId], references: [id])
+
+  @@unique([connectionId, telegramChatId])
+  @@index([tenantId, selected])
+}
+
+// ─────────────────────────── Conversations & events ───────────────────────────
+
+model Conversation {
+  id               String    @id @default(cuid())
+  tenantId         String
+  integrationId    String
+  externalId       String // provider-side chat id
+  channel          String // TELEGRAM | SIMULATOR
+  title            String?
+  participantsJson String // JSON: [{ id?, name }]
+  lastMessageAt    DateTime?
+  unreadCount      Int       @default(0)
+  summary          String?
+  summaryUpdatedAt DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  integration Integration @relation(fields: [integrationId], references: [id])
+  messages    Message[]
+  signals     Signal[]
+  commitments Commitment[]
+  drafts      ReplyDraft[]
+
+  @@unique([tenantId, channel, externalId])
+  @@index([tenantId, lastMessageAt])
+}
+
+model Message {
+  id               String    @id @default(cuid())
+  tenantId         String
+  conversationId   String
+  externalMessageId String
+  senderName       String
+  senderExternalId String?
+  direction        String // INBOUND | OUTBOUND
+  content          String
+  contentType      String    @default("text") // text | audio_ref (never raw audio)
+  status           String    @default("RECEIVED") // RECEIVED | PROCESSED | SENT | DELIVERED | FAILED | DELETED
+  sentAt           DateTime
+  dedupKey         String    @unique
+  metaJson         String? // provider metadata (variable) — JSONB in production
+  createdAt        DateTime  @default(now())
+
+  conversation Conversation @relation(fields: [conversationId], references: [id])
+  events       MessageEvent[]
+  evidence     SignalEvidence[]
+  signals      Signal[]
+
+  @@unique([conversationId, externalMessageId])
+  @@index([tenantId, sentAt])
+}
+
+// One normalized pipeline record per inbound delivery (webhook retries, polls).
+model MessageEvent {
+  id          String    @id @default(cuid())
+  tenantId    String
+  messageId   String?
+  eventType   String // telegram.update | simulator.update | delivery.receipt
+  state       String    @default("RECEIVED") // RECEIVED | VALIDATED | NORMALIZED | DEDUPLICATED | PROCESSED | FAILED | SKIPPED
+  attempts    Int       @default(0)
+  error       String?
+  payloadJson String? // redacted before persistence
+  receivedAt  DateTime  @default(now())
+  processedAt DateTime?
+
+  message Message? @relation(fields: [messageId], references: [id])
+
+  @@index([tenantId, state])
+  @@index([tenantId, receivedAt])
+}
+
+// ─────────────────────────── Signals ───────────────────────────
+
+model Signal {
+  id               String    @id @default(cuid())
+  tenantId         String
+  conversationId   String?
+  messageId        String?
+  sourceIntegration String
+  sourceChannel    String // TELEGRAM | SIMULATOR
+  title            String
+  explanation      String
+  senderName       String
+  priority         Int // 0–100 normalized
+  urgency          String // CRITICAL | HIGH | NORMAL | LOW
+  importance       String // CRITICAL | HIGH | NORMAL | LOW
+  actionability    String // REPLY_REQUESTED | DECISION_NEEDED | FYI | NO_ACTION
+  confidence       Int // 0–100
+  reason           String
+  suggestedAction  String?
+  generatedBy      String    @default("rules") // rules | ai
+  expiresAt        DateTime?
+  status           String    @default("NEW") // NEW | SEEN | SAVED | DISMISSED | ACTED | EXPIRED
+  deliveredToG2    Boolean   @default(false)
+  g2DeliveredAt    DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  conversation Conversation?      @relation(fields: [conversationId], references: [id])
+  message      Message?           @relation(fields: [messageId], references: [id])
+  evidence     SignalEvidence[]
+  deliveries   NotificationDelivery[]
+
+  @@index([tenantId, status, priority])
+  @@index([tenantId, createdAt])
+  @@index([tenantId, conversationId])
+}
+
+model SignalEvidence {
+  id        String   @id @default(cuid())
+  tenantId  String
+  signalId  String
+  messageId String?
+  quote     String // verbatim source excerpt — every claim traceable
+  refAt     DateTime
+
+  signal  Signal  @relation(fields: [signalId], references: [id])
+  message Message? @relation(fields: [messageId], references: [id])
+
+  @@index([signalId])
+}
+
+// ─────────────────────────── Commitments ───────────────────────────
+
+model Commitment {
+  id               String    @id @default(cuid())
+  tenantId         String
+  conversationId   String
+  messageId        String?
+  description      String
+  kind             String // PROMISE | ASSIGNED_TASK | APPROVAL_REQUEST | MEETING | DEADLINE | QUESTION_AWAITING | FOLLOWUP
+  responsibleParty String // the user, the counterpart, or a named participant
+  dueDate          DateTime?
+  dueDateInferred  Boolean   @default(false) // true ⇒ inferred, shown as such in UI
+  dueLabel         String? // raw phrase e.g. "by Friday"
+  confidence       Int // 0–100
+  status           String    @default("OPEN") // OPEN | ACKNOWLEDGED | DONE | CANCELLED | EXPIRED
+  extractedBy      String    @default("rules") // rules | ai
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  conversation Conversation      @relation(fields: [conversationId], references: [id])
+  events       CommitmentEvent[]
+
+  @@index([tenantId, status])
+  @@index([tenantId, conversationId])
+}
+
+model CommitmentEvent {
+  id           String   @id @default(cuid())
+  tenantId     String
+  commitmentId String
+  kind         String // DETECTED | ACKNOWLEDGED | CONFIRMED | DONE | CANCELLED | FOLLOWUP_SENT | EXPIRED
+  note         String?
+  at           DateTime @default(now())
+
+  commitment Commitment @relation(fields: [commitmentId], references: [id])
+
+  @@index([commitmentId])
+}
+
+// ─────────────────────────── Replies & actions ───────────────────────────
+
+model ReplyDraft {
+  id             String    @id @default(cuid())
+  tenantId       String
+  conversationId String
+  signalId       String?
+  style          String // concise | professional | friendly | direct | acknowledgment | clarification | decline | custom
+  instruction    String? // custom instruction, when style=custom
+  body           String
+  status         String    @default("DRAFT") // DRAFT | EDITED | APPROVED | SENT | CANCELLED | EXPIRED
+  generatedBy    String    @default("ai") // ai | rules (fallback composer)
+  approvedAt     DateTime?
+  actionRequestId String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  conversation Conversation  @relation(fields: [conversationId], references: [id])
+  actionReq    ActionRequest? // opposite side of ActionRequest.replyDraftId
+
+  @@index([tenantId, conversationId, status])
+}
+
+model ActionRequest {
+  id                   String    @id @default(cuid())
+  tenantId             String
+  userId               String
+  actor                String // user:<id> | device:<id>
+  source               String // companion | g2 | voice
+  destination          String // telegram:<chatId> | none
+  actionType           String // SEND_TELEGRAM_MESSAGE | MARK_IMPORTANT | SAVE_SIGNAL | SET_PROFILE | NONE
+  payloadJson          String
+  permissionScope      String
+  requiresConfirmation Boolean     @default(true)
+  idempotencyKey       String      @unique
+  status               String      @default("AWAITING_CONFIRMATION") // PENDING | AWAITING_CONFIRMATION | CONFIRMED | EXECUTING | EXECUTED | CANCELLED | EXPIRED | DENIED | FAILED
+  replyDraftId         String? @unique
+  expiresAt            DateTime
+  createdAt            DateTime    @default(now())
+  updatedAt            DateTime    @updatedAt
+
+  user      User             @relation(fields: [userId], references: [id])
+  replyDraft ReplyDraft?     @relation(fields: [replyDraftId], references: [id])
+  execution ActionExecution?
+
+  @@index([tenantId, status])
+  @@index([tenantId, userId, createdAt])
+}
+
+model ActionExecution {
+  id              String    @id @default(cuid())
+  tenantId        String
+  actionRequestId String    @unique
+  status          String // EXECUTED | FAILED
+  externalRef     String? // provider message id
+  resultJson      String?
+  error           String?
+  executedAt      DateTime  @default(now())
+
+  actionRequest ActionRequest @relation(fields: [actionRequestId], references: [id])
+
+  @@index([tenantId])
+}
+
+// ─────────────────────────── Preferences, profiles, governance ───────────────────────────
+
+model FocusProfile {
+  id                    String  @id @default(cuid())
+  tenantId              String
+  userId                String
+  key                   String // DEEP_WORK | MEETING | WALKING | PERSONAL | COMMUNITY_MANAGER | CUSTOM
+  name                  String
+  active                Boolean @default(false)
+  allowedSourcesJson    String // JSON: ["TELEGRAM","SIMULATOR"]
+  priorityThreshold     Int     @default(35) // minimum priority delivered to G2
+  quietStart            String? // "22:00"
+  quietEnd              String? // "07:30"
+  importantContactsJson String // JSON: ["Alice","CEO"]
+  digestFrequency       String  @default("DAILY") // DAILY | TWICE_DAILY | HOURLY | OFF
+  verbosity             String  @default("COMPACT") // MINIMAL | COMPACT | DETAILED
+  voiceEnabled          Boolean @default(true)
+  actionPermissionsJson String // JSON: ["telegram:send_messages"]
+  isDefault             Boolean @default(false)
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@unique([userId, key])
+  @@index([tenantId, userId, active])
+}
+
+model UserPreferences {
+  id              String  @id @default(cuid())
+  userId          String  @unique
+  retentionDays   Int     @default(30)
+  storeRawAudio   Boolean @default(false) // hard default: never store audio
+  redactLogs      Boolean @default(true)
+  aiBudgetPerDay  Int     @default(400) // hard cap on AI calls/day
+  digestHourUtc   Int     @default(7)
+  dataExportNonce String?
+  updatedAt       DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id])
+}
+
+model ConsentRecord {
+  id        String    @id @default(cuid())
+  tenantId  String
+  userId    String
+  subject   String // telegram_ingestion | ai_processing | voice_processing | data_export ...
+  scope     String
+  granted   Boolean
+  grantedAt DateTime  @default(now())
+  revokedAt DateTime?
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@index([tenantId, userId, subject])
+}
+
+model AuditEvent {
+  id            String   @id @default(cuid())
+  tenantId      String
+  actor         String
+  actorKind     String // user | device | system | webhook | ai
+  action        String // signal.created | action.confirmed | telegram.message_sent ...
+  targetType    String?
+  targetId      String?
+  summary       String // redacted, human-readable
+  detailJson    String? // redacted structured detail
+  correlationId String?
+  createdAt     DateTime @default(now())
+
+  @@index([tenantId, createdAt])
+  @@index([tenantId, action])
+}
+
+model NotificationDelivery {
+  id         String    @id @default(cuid())
+  tenantId   String
+  signalId   String
+  deviceId   String?
+  channel    String // G2 | COMPANION_PUSH
+  status     String // QUEUED | DELIVERED | FAILED | SUPPRESSED
+  detail     String? // suppression reason etc.
+  deliveredAt DateTime?
+  error      String?
+  createdAt  DateTime  @default(now())
+
+  signal Signal  @relation(fields: [signalId], references: [id])
+  device Device? @relation(fields: [deviceId], references: [id])
+
+  @@index([tenantId, status])
+  @@index([signalId])
+}

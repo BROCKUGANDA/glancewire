@@ -1,0 +1,14 @@
+{
+  "name": "glancewire-g2-app",
+  "version": "1.0.0",
+  "private": true,
+  "description": "GLANCEWIRE client for Even Realities G2 / Even Hub (MVP display-container app).",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "build": "tsc && node scripts/copy-assets.mjs",
+    "package": "bash ../../scripts/package-ehpk.sh"
+  },
+  "dependencies": {
+    "@mint-vendor/mvp": "*"
+  }
+}
