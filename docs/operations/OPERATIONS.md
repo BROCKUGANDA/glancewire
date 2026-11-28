@@ -2,10 +2,17 @@
 
 ## Runtime topology
 
-- **Demo and production-local**: one Next.js standalone container (port 3000), SQLite on the
-  `glancewire-data` volume, in-process bus/rate-limiter/long-poll registry, simulator optional.
+- **Live production (aiazimara.com)**: `glancewire.service` on the OVH VPS, standalone Next.js
+  bound to `172.23.0.1:3200`, SQLite at `/home/ubuntu/glancewire/data/glancewire.db`. The shared
+  Caddy edge serves `glancewire.aiazimara.com` with the wildcard Cloudflare origin certificate;
+  the SNI router maps the name to `127.0.0.1:8448`. Cloudflare proxies the A record
+  (`57.130.80.158`) with SSL mode Full (strict).
+- **Local/container**: one Next.js standalone process + SQLite; in-process bus/rate-limiter/
+  long-poll registry.
 - **Scale-out is not shipped.** Redis pub/sub and rate-limit adapters are a documented target in
   `infrastructure/redis/`; until they exist, run exactly one instance and one long-poll worker.
+- Public demo bootstrap is enabled with `GLANCEWIRE_DEMO_MODE=true`. Data is simulator-labelled;
+  do not pair a real bot on the public demo without first adding an access control layer.
 
 ## Environment
 

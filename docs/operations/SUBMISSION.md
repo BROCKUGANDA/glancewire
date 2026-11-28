@@ -7,7 +7,8 @@ Track: **01 · Messaging & News** — special prize target: **Best Telegram inte
 
 | Requirement | Status | Location |
 | --- | --- | --- |
-| Public GitHub repository + setup README | Ready to publish from this tree | `README.md`, `docs/operations/SETUP.md` |
+| Public GitHub repository + setup README | Published | https://github.com/BROCKUGANDA/glancewire |
+| Live demo | Running behind Cloudflare on `aiazimara.com` | https://glancewire.aiazimara.com |
 | Demo video, ≤3 minutes, simulator or G2 | **Recorded — 2:40**, 1080p30, narrated | [v1.1.0 video asset](https://github.com/BROCKUGANDA/glancewire/releases/download/v1.1.0/glancewire-demo-v1.0.0.mp4) |
 | Short description: problem, audience, how it works, track | Ready | `docs/product/PRODUCT.md` + README §1 |
 | Up to 5 API feature requests | Ready (5) | `docs/product/API-REQUESTS.md` |

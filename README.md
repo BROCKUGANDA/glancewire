@@ -2,7 +2,8 @@
 
 **Your digital world. Only what matters.**
 
-**Repository:** https://github.com/BROCKUGANDA/glancewire · **Release:** https://github.com/BROCKUGANDA/glancewire/releases/tag/v1.0.0
+**Live:** https://glancewire.aiazimara.com · **Repository:** https://github.com/BROCKUGANDA/glancewire · **Release:** https://github.com/BROCKUGANDA/glancewire/releases/tag/v1.0.0
+**Demo video:** https://github.com/BROCKUGANDA/glancewire/releases/download/v1.1.0/glancewire-demo-v1.0.0.mp4
 
 GLANCEWIRE converts high-volume digital communication into a prioritized, contextual and
 actionable stream optimized for wearable interaction — built by **AI Azimara** for the
