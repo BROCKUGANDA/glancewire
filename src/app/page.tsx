@@ -45,9 +45,9 @@ function Boot({ children }: { children: React.ReactNode }) {
   if (state === 'booting') {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center gap-4" role="status" aria-live="polite">
-        <div className="relative flex h-16 w-16 items-center justify-center rounded-full border border-signal/30">
-          <span className="h-3 w-3 rounded-full bg-signal gw-pulse" aria-hidden />
-          <span className="absolute -inset-2 rounded-full border border-signal/10 gw-orbit" aria-hidden />
+        <div className="relative flex h-20 w-20 items-center justify-center">
+          <span className="absolute inset-3 rounded-2xl bg-signal/15 blur-2xl" aria-hidden />
+          <img src="/logo-mark.svg" alt="" width={72} height={72} className="relative h-[72px] w-[72px] rounded-[16px] border border-signal/25 gw-pulse" />
         </div>
         <div className="text-center">
           <div className="font-semibold tracking-[0.24em] text-lg">GLANCEWIRE</div>

@@ -1,6 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 30">
-  <path fill="#10231B" stroke="#83E5B4" stroke-width="0.9" d="M24.51,28.51H5.49c-2.21,0-4-1.79-4-4V5.49c0-2.21,1.79-4,4-4h19.03c2.21,0,4,1.79,4,4v19.03C28.51,26.72,26.72,28.51,24.51,28.51z"/>
-  <path fill="#B1FFD4" d="M15.47,7.1l-1.3,1.85c-0.2,0.29-0.54,0.47-0.9,0.47h-7.1V7.09C6.16,7.1,15.47,7.1,15.47,7.1z"/>
-  <polygon fill="#B1FFD4" points="24.3,7.1 13.14,22.91 5.7,22.91 16.86,7.1"/>
-  <path fill="#B1FFD4" d="M14.53,22.91l1.31-1.86c0.2-0.29,0.54-0.47,0.9-0.47h7.09v2.33H14.53z"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="GlanceWire">
+  <rect width="64" height="64" rx="14" fill="#07110E"/>
+  <rect x="1" y="1" width="62" height="62" rx="13" fill="none" stroke="#1E3B2E" stroke-width="1.4"/>
+  <path d="M45.1 22.8 A16 16 0 1 0 45.1 41.2" fill="none" stroke="#B1FFD4" stroke-width="5.6" stroke-linecap="round"/>
+  <circle cx="49" cy="32" r="4.6" fill="#83E5B4"/>
+  <circle cx="49" cy="32" r="1.5" fill="#07110E"/>
 </svg>

@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="GlanceWire">
+  <rect width="64" height="64" rx="14" fill="#07110E"/>
+  <rect x="1" y="1" width="62" height="62" rx="13" fill="none" stroke="#1E3B2E" stroke-width="1.4"/>
+  <path d="M45.1 22.8 A16 16 0 1 0 45.1 41.2" fill="none" stroke="#B1FFD4" stroke-width="5.6" stroke-linecap="round"/>
+  <circle cx="49" cy="32" r="4.6" fill="#83E5B4"/>
+  <circle cx="49" cy="32" r="1.5" fill="#07110E"/>
+</svg>

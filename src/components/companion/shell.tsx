@@ -75,9 +75,11 @@ export function Shell(props: {
       {/* Topbar */}
       <header className="gw-panel sticky top-0 z-40 border-b flex items-center gap-3 px-4 h-14">
         <div className="flex items-center gap-2.5 mr-auto">
-          <span className="relative flex h-7 w-7 items-center justify-center rounded-full border border-signal/40">
-            <span className={cn('h-2 w-2 rounded-full bg-signal', urgentCount > 0 && 'gw-pulse')} aria-hidden />
-            <span className="absolute -inset-1 rounded-full border border-signal/15 gw-orbit" aria-hidden />
+          <span className="relative flex h-8 w-8 items-center justify-center">
+            <img src="/logo-mark.svg" alt="" width={32} height={32} className="h-8 w-8 rounded-[8px] border border-signal/20" />
+            {urgentCount > 0 && (
+              <span className="absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full border border-background bg-signal gw-pulse" aria-hidden />
+            )}
           </span>
           <div className="leading-tight">
             <div className="font-semibold tracking-[0.18em] text-sm">GLANCEWIRE</div>
